@@ -1,0 +1,94 @@
+# Monorepo MiauMiau para EasyPanel (servicio Compose) y para local.
+# La base de datos NO vive en este stack: DB_* sale del .env de la raíz
+# o del Environment de EasyPanel. Así la rama QA puede apuntar a otra BD.
+#
+# EasyPanel:
+#   1. New Service → Compose → Git
+#   2. Build Path: /
+#   3. Compose file: docker-compose.yml
+#   4. Branch: main (producción) o QA (pruebas)
+#   5. Pega .env.example en Environment, cambia DB_* y URLs, activa Create .env file
+#   6. Dominios: api → puerto 3000 | crm → 80
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: api
+    restart: unless-stopped
+    expose:
+      - "3000"
+    ports:
+      - "${API_PORT:-3000}:3000"
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: ${PORT:-3000}
+      FRONTEND_URL: ${FRONTEND_URL:-}
+      PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-}
+      CORS_EXTRA_ORIGINS: ${CORS_EXTRA_ORIGINS:-}
+      DB_HOST: ${DB_HOST:-}
+      DB_PORT: ${DB_PORT:-3306}
+      DB_NAME: ${DB_NAME:-}
+      DB_USER: ${DB_USER:-}
+      DB_PASSWORD: ${DB_PASSWORD:-}
+      JWT_SECRET: ${JWT_SECRET:-}
+      JWT_EXPIRE: ${JWT_EXPIRE:-24h}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-}
+      JWT_REFRESH_EXPIRE: ${JWT_REFRESH_EXPIRE:-7d}
+      WHATSAPP_API_URL: ${WHATSAPP_API_URL:-}
+      WHATSAPP_API_TOKEN: ${WHATSAPP_API_TOKEN:-}
+      WHATSAPP_REOPEN_TEMPLATE_NAME: ${WHATSAPP_REOPEN_TEMPLATE_NAME:-}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
+      PG_HOST: ${PG_HOST:-}
+      PG_PORT: ${PG_PORT:-5432}
+      PG_DB: ${PG_DB:-}
+      PG_USER: ${PG_USER:-}
+      PG_PASSWORD: ${PG_PASSWORD:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+      IMAGE_BASE_URL: ${IMAGE_BASE_URL:-}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      BASE_URL: ${BASE_URL:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
+      FIREBASE_SERVICE_ACCOUNT: ${FIREBASE_SERVICE_ACCOUNT:-}
+    volumes:
+      - uploads:/app/src/uploads
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+  crm:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: crm
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-}
+        VITE_GOOGLE_MAPS_API_KEY: ${VITE_GOOGLE_MAPS_API_KEY:-}
+        VITE_IMAGE_BASE_URL: ${VITE_IMAGE_BASE_URL:-}
+    restart: unless-stopped
+    expose:
+      - "80"
+    ports:
+      - "${CRM_PORT:-8080}:80"
+    environment:
+      VITE_GOOGLE_MAPS_API_KEY: ${VITE_GOOGLE_MAPS_API_KEY:-}
+    depends_on:
+      api:
+        condition: service_started
+
+volumes:
+  uploads:

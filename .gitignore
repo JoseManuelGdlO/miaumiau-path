@@ -1,0 +1,17 @@
+# Secretos locales / EasyPanel escribe .env en el build path
+.env
+.env.*
+!.env.example
+
+# Dependencias y builds
+**/node_modules/
+**/dist/
+**/.output/
+**/.nitro/
+**/.tanstack/
+**/.vinxi/
+
+# Logs y SO
+*.log
+.DS_Store
+Thumbs.db
