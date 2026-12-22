@@ -25,6 +25,7 @@ const {
 } = require('../../utils/whatsapp');
 const { deleteConversationImage } = require('../../utils/uploadImages');
 const { Logger } = require('../../utils/logger');
+const { resolveCanalByPhoneNumberId } = require('../../services/canalWhatsapp');
 
 const log = new Logger('N8n');
 
@@ -318,6 +319,25 @@ class N8nController {
       if (savedFilename) {
         deleteConversationImage(savedFilename);
       }
+      next(error);
+    }
+  }
+
+  async resolverCanal(req, res, next) {
+    try {
+      const canal = await resolveCanalByPhoneNumberId(req.query.phone_number_id);
+      if (!canal) {
+        return res.status(404).json({
+          success: false,
+          message: 'Ese phone_number_id no está vinculado a una ciudad',
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        ...canal,
+      });
+    } catch (error) {
       next(error);
     }
   }

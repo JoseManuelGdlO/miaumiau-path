@@ -5,12 +5,17 @@ jest.mock('../../models', () => ({
   sequelize: { transaction: jest.fn() },
 }));
 
+jest.mock('../../services/canalWhatsapp', () => ({
+  resolveCanalByPhoneNumberId: jest.fn(),
+}));
+
 jest.mock('../../utils/whatsapp', () => ({
   downloadAndSaveConversationImage: jest.fn(),
   sendWhatsAppPayload: jest.fn(),
 }));
 
 const { sendWhatsAppPayload } = require('../../utils/whatsapp');
+const { resolveCanalByPhoneNumberId } = require('../../services/canalWhatsapp');
 const n8nController = require('./controller');
 
 const createMockRes = () => {
@@ -19,6 +24,46 @@ const createMockRes = () => {
   res.json = jest.fn().mockReturnValue(res);
   return res;
 };
+
+describe('N8nController.resolverCanal', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  test('devuelve la ciudad del phone_number_id vinculado', async () => {
+    resolveCanalByPhoneNumberId.mockResolvedValue({
+      phone_number_id: '1548756301654684',
+      city_id: 7,
+      city_name: 'Durango',
+      display_phone: '+52 1 618 397 3612',
+    });
+
+    const req = { query: { phone_number_id: '1548756301654684' } };
+    const res = createMockRes();
+    const next = jest.fn();
+
+    await n8nController.resolverCanal(req, res, next);
+
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(res.json).toHaveBeenCalledWith({
+      success: true,
+      phone_number_id: '1548756301654684',
+      city_id: 7,
+      city_name: 'Durango',
+      display_phone: '+52 1 618 397 3612',
+    });
+  });
+
+  test('responde 404 si el número no está vinculado', async () => {
+    resolveCanalByPhoneNumberId.mockResolvedValue(null);
+    const req = { query: { phone_number_id: '000' } };
+    const res = createMockRes();
+
+    await n8nController.resolverCanal(req, res, jest.fn());
+
+    expect(res.status).toHaveBeenCalledWith(404);
+  });
+});
 
 describe('N8nController.enviarWhatsApp', () => {
   beforeEach(() => {

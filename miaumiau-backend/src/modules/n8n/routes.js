@@ -129,6 +129,25 @@ router.post(
   n8nController.recibirImagenWhatsApp
 );
 
+const validateCanalQuery = [
+  query('phone_number_id')
+    .trim()
+    .notEmpty()
+    .withMessage('phone_number_id es obligatorio')
+    .isLength({ max: 64 })
+    .withMessage('phone_number_id no puede exceder 64 caracteres'),
+
+  handleValidationErrors,
+];
+
+router.get(
+  '/canal',
+  authenticateToken,
+  requireSuperAdminOrPermission('ver_conversaciones_chat'),
+  validateCanalQuery,
+  n8nController.resolverCanal
+);
+
 router.post(
   '/whatsapp/send',
   authenticateToken,

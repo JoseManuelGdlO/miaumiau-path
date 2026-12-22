@@ -29,6 +29,12 @@ const validateConversacion = [
     .optional()
     .isIn(['cliente', 'agente', 'bot', 'sistema'])
     .withMessage('El tipo de usuario debe ser: cliente, agente, bot o sistema'),
+
+  body('whatsapp_phone_number_id')
+    .optional()
+    .trim()
+    .isLength({ max: 64 })
+    .withMessage('whatsapp_phone_number_id no puede exceder 64 caracteres'),
   
   handleValidationErrors
 ];
