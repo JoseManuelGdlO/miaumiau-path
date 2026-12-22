@@ -101,6 +101,8 @@ function getAllowedCorsOriginsSet() {
     process.env.FRONTEND_URL,
     process.env.PUBLIC_WEB_URL,
     process.env.MARKETING_URL,
+    process.env.PUBLIC_BASE_URL,
+    process.env.BASE_URL,
     ...(process.env.CORS_EXTRA_ORIGINS || '').split(',')
   ].forEach(add);
   return set;
@@ -131,8 +133,9 @@ app.use((req, res, next) => {
   next();
 });
 
-// CORS — el Origin es la URL de la página (no la del API). Añade dominios en
-// PUBLIC_WEB_URL / FRONTEND_URL o CORS_EXTRA_ORIGINS (coma-separado, sin espacios extra).
+// CORS — el Origin es la URL de la página. El CRM usa FRONTEND_URL / PUBLIC_WEB_URL.
+// /vincular vive en el API, así que también se aceptan PUBLIC_BASE_URL / BASE_URL.
+// Otros fronts: CORS_EXTRA_ORIGINS (coma-separado, sin espacios extra).
 app.use(cors({
   origin: function (origin, callback) {
     // Permitir requests sin origin (como mobile apps o Postman)
