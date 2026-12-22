@@ -1,0 +1,18 @@
+# Roadmap
+- [x] Preparar assets y sistema visual Miau Miau
+- [x] Construir marco móvil, navegación y estado local
+- [x] Crear splash, login, pedidos y detalle
+- [x] Crear modal, scanner y entrega finalizada
+- [x] Crear soporte, perfil, estadísticas y logros
+- [x] Verificar flujo y fidelidad visual en móvil
+- [x] Permitir ajustar y añadir producto extra en check-in
+- [x] Quitar Soporte duplicado y separar perfil de tarjetas
+- [x] Ocultar teléfono del cliente y eliminar acceso de llamada
+- [x] Permitir efectivo, transferencia y pago mixto
+- [x] Exigir comprobante de transferencia incluso en pedidos pagados
+- [x] Mantener al repartidor en Actividades esperando asignación al finalizar
+- [x] Verificar las correcciones de punta a punta
+- [x] Separar la carga de pedidos de la carga extra y sus valores
+- [x] Añadir Costal 20 Perlas como producto extra
+- [x] Permitir abrir el domicilio del pedido en el mapa
+- [x] Verificar los nuevos comentarios del cliente en móvil

@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Miau Miau Repartidores</string>
+    <string name="title_activity_main">Miau Miau Repartidores</string>
+    <string name="package_name">com.intelekia.miaumiau.repartidores</string>
+    <string name="custom_url_scheme">com.intelekia.miaumiau.repartidores</string>
+    <string name="capacitor_background_geolocation_notification_channel_name">Ubicación en ruta</string>
+</resources>

@@ -1,0 +1,171 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+.gm-err-container,
+.gm-err-autocomplete {
+  display: none !important;
+}
+
+/* Intelekia Design System - Inspired by the brain-tech logo */
+
+@layer base {
+  :root {
+    --background: 220 20% 97%;
+    --foreground: 200 20% 12%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 200 20% 12%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 200 20% 12%;
+
+    /* Primary - Miau Miau Pink/Magenta */
+    --primary: 330 81% 60%;
+    --primary-foreground: 0 0% 100%;
+    --primary-light: 330 81% 75%;
+    --primary-dark: 330 81% 45%;
+
+    /* Secondary - Complementary colors */
+    --secondary: 200 15% 95%;
+    --secondary-foreground: 200 20% 12%;
+
+    --muted: 200 15% 95%;
+    --muted-foreground: 200 10% 45%;
+
+    --accent: 330 25% 92%;
+    --accent-foreground: 330 58% 35%;
+
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
+
+    --success: 142 71% 45%;
+    --success-foreground: 0 0% 100%;
+
+    --warning: 38 92% 50%;
+    --warning-foreground: 0 0% 100%;
+
+    --border: 200 20% 88%;
+    --input: 200 20% 88%;
+    --ring: 330 81% 60%;
+
+    --radius: 0.75rem;
+
+    /* Gradients */
+    --gradient-primary: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--primary-light)));
+    --gradient-card: linear-gradient(145deg, hsl(0 0% 100%), hsl(330 15% 98%));
+    --gradient-hero: linear-gradient(135deg, hsl(330 81% 60%) 0%, hsl(330 65% 70%) 100%);
+
+    /* Shadows */
+    --shadow-card: 0 4px 6px -1px hsl(var(--primary) / 0.1), 0 2px 4px -1px hsl(var(--primary) / 0.06);
+    --shadow-lg: 0 10px 15px -3px hsl(var(--primary) / 0.1), 0 4px 6px -2px hsl(var(--primary) / 0.05);
+
+    /* Transitions */
+    --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+
+    /* Sidebar colors aligned with design system */
+    --sidebar-background: 0 0% 99%;
+    --sidebar-foreground: 200 20% 15%;
+    --sidebar-primary: 330 81% 60%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 330 25% 95%;
+    --sidebar-accent-foreground: 330 58% 35%;
+    --sidebar-border: 200 20% 88%;
+    --sidebar-ring: 330 81% 60%;
+  }
+
+  .dark {
+    --background: 330 20% 8%;
+    --foreground: 330 15% 95%;
+
+    --card: 330 20% 10%;
+    --card-foreground: 330 15% 95%;
+
+    --popover: 330 20% 10%;
+    --popover-foreground: 330 15% 95%;
+
+    --primary: 330 81% 75%;
+    --primary-foreground: 330 20% 8%;
+
+    --secondary: 330 15% 15%;
+    --secondary-foreground: 330 15% 85%;
+
+    --muted: 330 15% 15%;
+    --muted-foreground: 330 10% 65%;
+
+    --accent: 330 25% 18%;
+    --accent-foreground: 330 58% 75%;
+
+    --destructive: 0 84% 65%;
+    --destructive-foreground: 0 0% 100%;
+
+    --success: 142 71% 55%;
+    --success-foreground: 0 0% 100%;
+
+    --warning: 38 92% 60%;
+    --warning-foreground: 0 0% 100%;
+
+    --border: 330 15% 20%;
+    --input: 330 15% 20%;
+    --ring: 330 81% 75%;
+
+    /* Dark mode sidebar */
+    --sidebar-background: 330 20% 8%;
+    --sidebar-foreground: 330 15% 85%;
+    --sidebar-primary: 330 81% 65%;
+    --sidebar-primary-foreground: 330 20% 8%;
+    --sidebar-accent: 330 15% 15%;
+    --sidebar-accent-foreground: 330 58% 75%;
+    --sidebar-border: 330 15% 20%;
+    --sidebar-ring: 330 81% 65%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+  }
+
+  [data-sidebar="content"] {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--muted-foreground) / 0.35) transparent;
+  }
+
+  [data-sidebar="content"]::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  [data-sidebar="content"]::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  [data-sidebar="content"]::-webkit-scrollbar-thumb {
+    background: hsl(var(--muted-foreground) / 0.35);
+    border-radius: 999px;
+  }
+}
+
+@keyframes aviso-brillo {
+  0%, 100% { outline-color: hsl(var(--aviso) / 0.28); filter: drop-shadow(0 0 0 hsl(var(--aviso) / 0)); }
+  50% { outline-color: hsl(var(--aviso)); filter: drop-shadow(0 0 7px hsl(var(--aviso) / 0.85)); }
+}
+
+.aviso-borde { --aviso: var(--primary); }
+.aviso-rojo { --aviso: 0 84% 45%; }
+
+.aviso-borde,
+.aviso-rojo {
+  outline: 2px solid hsl(var(--aviso));
+  outline-offset: -2px;
+  animation: aviso-brillo 1.5s ease-in-out infinite;
+  border-radius: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aviso-borde,
+  .aviso-rojo { animation: none; filter: none; outline-color: hsl(var(--aviso)); }
+}

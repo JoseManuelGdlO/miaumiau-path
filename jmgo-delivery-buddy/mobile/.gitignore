@@ -1,0 +1,12 @@
+node_modules
+www
+android/.gradle
+android/app/build
+android/build
+ios/App/Pods
+ios/DerivedData
+
+# Environment variables
+.env
+.env.*
+!.env.example
