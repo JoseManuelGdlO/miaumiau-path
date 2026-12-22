@@ -1,6 +1,8 @@
-# Monorepo MiauMiau para EasyPanel (servicio Compose) y para local.
+# Monorepo MiauMiau para EasyPanel (servicio Compose).
 # La base de datos NO vive en este stack: DB_* sale del .env de la raíz
 # o del Environment de EasyPanel. Así la rama QA puede apuntar a otra BD.
+# No se publican puertos en el host: EasyPanel enruta por dominio
+# (api → 3000, crm → 80). Así QA y producción conviven en el mismo servidor.
 #
 # EasyPanel:
 #   1. New Service → Compose → Git
@@ -19,8 +21,6 @@ services:
     restart: unless-stopped
     expose:
       - "3000"
-    ports:
-      - "${API_PORT:-3000}:3000"
     environment:
       NODE_ENV: ${NODE_ENV:-production}
       PORT: ${PORT:-3000}
@@ -82,8 +82,6 @@ services:
     restart: unless-stopped
     expose:
       - "80"
-    ports:
-      - "${CRM_PORT:-8080}:80"
     environment:
       VITE_GOOGLE_MAPS_API_KEY: ${VITE_GOOGLE_MAPS_API_KEY:-}
     depends_on:
