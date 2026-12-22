@@ -601,6 +601,7 @@ function MonitorRepartidores({
                   <div>
                     <p className="font-semibold">Omitir paradas</p>
                     <p className={`text-sm font-semibold ${omitir ? "text-emerald-700" : "text-muted-foreground"}`}>{omitir ? "Prendido" : "Apagado"}</p>
+                    <p className="text-sm text-muted-foreground">{omitir ? "Puede abrir, entregar u omitir cualquier parada. El orden no cambia." : "Solo abre la parada en curso."}</p>
                   </div>
                   <Switch
                     aria-label="Permitir omitir paradas"

@@ -4,6 +4,15 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { MobileLayout, StatusBadge, TopHeader } from "@/components/app-ui";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import { cn } from "@/lib/utils";
 import { useLiveConnected, useLiveRouteEvents } from "@/context/live-route";
@@ -95,6 +104,7 @@ function OrderDetail() {
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
   const [callCenterPhone, setCallCenterPhone] = useState<string | undefined>(undefined);
   const [puedeOmitir, setPuedeOmitir] = useState(false);
+  const [paradaActual, setParadaActual] = useState(false);
   const [remaining, setRemaining] = useState(0);
   const [forbidden, setForbidden] = useState<string | null>(null);
   const [unavailable, setUnavailable] = useState(false);
@@ -170,9 +180,10 @@ function OrderDetail() {
           }
         }
         const detail = detailResult.status === "fulfilled" ? toPedido(detailResult.value) : listed.find((item) => item.id === id);
+        const puedeOmitirAhora = meResult.status === "fulfilled" && Boolean((meResult.value as { puede_omitir?: boolean }).puede_omitir);
         if (meResult.status === "fulfilled") {
           setCallCenterPhone(callCenterPhoneFromMe(meResult.value));
-          setPuedeOmitir(Boolean((meResult.value as { puede_omitir?: boolean }).puede_omitir));
+          setPuedeOmitir(puedeOmitirAhora);
         }
         const inv: Inventory = {};
         const prices = new Map<string, number>();
@@ -222,11 +233,13 @@ function OrderDetail() {
           return;
         }
         if (next?.id === id) activeOrder.current = id;
-        if (next?.id !== detail.id && activeOrder.current !== id) {
+        const puedeEntrar = detail.estadoEntrega === "omitido" || (puedeOmitirAhora && isOpen(detail.estadoEntrega));
+        if (next?.id !== detail.id && activeOrder.current !== id && !puedeEntrar) {
           setUnavailable(true);
           setLoadError(null);
           return;
         }
+        setParadaActual(next?.id === detail.id);
         setOrder(detail);
         setForbidden(null);
         setUnavailable(false);
@@ -303,7 +316,7 @@ function OrderDetail() {
     );
   }
 
-  return <OrderFlow key={order.id} order={order} inventory={inventory} catalog={catalog} callCenterPhone={callCenterPhone} remaining={remaining} puedeOmitir={puedeOmitir} onReload={() => setRetry((n) => n + 1)} />;
+  return <OrderFlow key={order.id} order={order} inventory={inventory} catalog={catalog} callCenterPhone={callCenterPhone} remaining={remaining} puedeOmitir={puedeOmitir} paradaActual={paradaActual} onReload={() => setRetry((n) => n + 1)} />;
 }
 
 function OrderFlow({
@@ -313,6 +326,7 @@ function OrderFlow({
   callCenterPhone,
   remaining,
   puedeOmitir,
+  paradaActual,
   onReload,
 }: {
   order: PedidoView;
@@ -321,9 +335,11 @@ function OrderFlow({
   callCenterPhone: string | undefined;
   remaining: number;
   puedeOmitir: boolean;
+  paradaActual: boolean;
   onReload: () => void;
 }) {
   const navigate = useNavigate();
+  const [confirmarOmitir, setConfirmarOmitir] = useState(false);
   const [items, setItems] = useState<PedidoItem[]>(order.items);
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -777,6 +793,8 @@ function OrderFlow({
     }
   };
 
+  const mostrarEntrega = isOpen(order.estadoEntrega) && (puedeOmitir || paradaActual);
+
   return (
     <MobileLayout soporte>
       <TopHeader title={`Pedido #${order.numeroPedido}`} back="/orders" />
@@ -790,7 +808,7 @@ function OrderFlow({
           <p className="mt-4 text-[10px] font-black uppercase text-muted-foreground">Cliente</p>
           <p className="mt-1 flex items-center gap-2 text-sm font-bold"><UserRound size={17} className="text-primary" />{order.customer}</p>
           {puedeOmitir && order.estadoEntrega !== "omitido" ? (
-            <Button variant="outline" className="mt-3 w-full" disabled={busy} onClick={() => void omitirPorAhora()}>Omitir por ahora</Button>
+            <Button variant="outline" className="mt-3 w-full" disabled={busy} onClick={() => setConfirmarOmitir(true)}>Omitir por ahora</Button>
           ) : null}
           {order.estadoEntrega === "omitido" ? (
             <Button className="mt-3 w-full" disabled={busy} onClick={() => void retomarParada()}>Retomar entrega</Button>
@@ -801,7 +819,7 @@ function OrderFlow({
           <p className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground"><Clock3 size={12} className="text-primary" />{textoFranja(order.ventana)}</p>
         </section>
 
-        {step !== "done" ? (
+        {mostrarEntrega && step !== "done" ? (
           <section className="soft-card space-y-2 p-4">
             <p className="text-sm font-bold">Punto de entrega</p>
             <DeliveryMap
@@ -814,14 +832,14 @@ function OrderFlow({
             />
           </section>
         ) : null}
-        {step === "arrive" && (
+        {mostrarEntrega && step === "arrive" && (
           <div className="screen-enter space-y-5">
             {order.notes && <section className="soft-card p-4"><p className="text-[10px] font-black uppercase text-muted-foreground">Notas de entrega</p><p className="mt-2 text-xs leading-relaxed text-muted-foreground">{order.notes}</p></section>}
             <Button className="w-full" disabled={busy} onClick={() => void markArrival()}><MapPin /> Ya estoy en la ubicación</Button>
           </div>
         )}
 
-        {step === "client" && (
+        {mostrarEntrega && step === "client" && (
           <div className="screen-enter space-y-5">
             <section className="soft-card p-5 text-center">
               <h3 className="text-base font-black">¿El cliente está en el lugar?</h3>
@@ -852,7 +870,7 @@ function OrderFlow({
           </div>
         )}
 
-        {step === "wait" && (
+        {mostrarEntrega && step === "wait" && (
           <div className="screen-enter space-y-5">
             <section className="soft-card p-6 text-center">
               <p className="text-[10px] font-black uppercase text-muted-foreground">Esperando al cliente</p>
@@ -878,7 +896,7 @@ function OrderFlow({
           </div>
         )}
 
-        {step === "code" && (
+        {mostrarEntrega && step === "code" && (
           <div className="screen-enter space-y-5">
             <section className="soft-card p-5">
               <h3 className="text-base font-black">Código de verificación</h3>
@@ -919,7 +937,7 @@ function OrderFlow({
           </div>
         )}
 
-        {step === "summary" && (
+        {mostrarEntrega && step === "summary" && (
           <div className="screen-enter space-y-5">
             <section className="soft-card space-y-3 p-5">
               <p className="text-[10px] font-black uppercase text-muted-foreground">Ficha del pedido</p>
@@ -967,7 +985,7 @@ function OrderFlow({
           </div>
         )}
 
-        {step === "review" && (
+        {mostrarEntrega && step === "review" && (
           <div className="screen-enter space-y-5">
             <section className="soft-card p-4">
               <div className="flex items-center justify-between">
@@ -1079,7 +1097,7 @@ function OrderFlow({
           </div>
         )}
 
-        {step === "pay" && (
+        {mostrarEntrega && step === "pay" && (
           <div className="screen-enter space-y-5">
             <section className="soft-card p-4">
               <p className="flex items-center gap-2 text-[10px] font-black uppercase text-muted-foreground"><Banknote size={14} /> Pago</p>
@@ -1126,7 +1144,7 @@ function OrderFlow({
           </div>
         )}
 
-        {step === "calificar" && (
+        {mostrarEntrega && step === "calificar" && (
           <div className="screen-enter space-y-5">
             <section className="soft-card space-y-3 p-5">
               <h2 className="text-xl font-black">Califica al cliente</h2>
@@ -1144,7 +1162,7 @@ function OrderFlow({
           </div>
         )}
 
-        {step === "done" && (
+        {mostrarEntrega && step === "done" && (
           <div className="screen-enter space-y-5 text-center">
             <section className="soft-card p-6">
               <span className="success-pop mx-auto grid h-20 w-20 place-items-center rounded-full bg-primary text-primary-foreground"><Check size={42} strokeWidth={3.5} /></span>
@@ -1156,6 +1174,18 @@ function OrderFlow({
           </div>
         )}
       </div>
+      <AlertDialog open={confirmarOmitir} onOpenChange={setConfirmarOmitir}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Omitir este pedido?</AlertDialogTitle>
+          </AlertDialogHeader>
+          <p className="text-sm text-muted-foreground">Deja de aparecer para entregarlo. Puedes retomarlo después.</p>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction disabled={busy} onClick={() => void omitirPorAhora()}>Sí, omitir</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </MobileLayout>
   );
 }

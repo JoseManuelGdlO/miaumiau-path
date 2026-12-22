@@ -58,6 +58,7 @@ function Orders() {
   const seenIds = useRef<Set<string> | null>(null);
   const [reagendar, setReagendar] = useState<{ id: string; fecha: string } | null>(null);
   const [reagendando, setReagendando] = useState(false);
+  const [puedeOmitir, setPuedeOmitir] = useState(false);
 
   const avisarPedidoNuevo = (texto: string) => {
     toast.success(texto);
@@ -96,6 +97,7 @@ function Orders() {
         if (cancelled) return;
         const nombre = textValue(asRecord(me), "nombre") ?? "";
         setSaludo(nombre.trim().split(/\s+/)[0] || "");
+        setPuedeOmitir(Boolean(asRecord(me)?.puede_omitir));
         const listed = asPedidoList(data).map(toPedido).filter((order): order is PedidoView => Boolean(order));
         listed.sort((a, b) => a.orden - b.orden);
         if (seenIds.current) {
@@ -221,16 +223,24 @@ function Orders() {
               <NextCard order={next} index={next.orden || hechos + 1} tardeCierre={tardeCierre} onReagendar={() => setReagendar({ id: next.id, fecha: "" })} />
               {cola.length > 0 ? (
                 <div className="space-y-2">
-                  {cola.map((order) => (
-                    <div key={order.id} className="soft-card grid grid-cols-[34px_minmax(0,1fr)] items-center gap-3 p-3">
-                      <div className="grid h-8 w-8 place-items-center rounded-full bg-orange-soft text-xs font-black text-primary">{order.orden || ""}</div>
-                      <div className="min-w-0">
-                        <p className="text-[10px] font-extrabold text-order-blue">#{order.numeroPedido}</p>
-                        <h3 className="truncate text-sm font-extrabold">{order.customer}</h3>
-                        <p className="text-[10px] text-muted-foreground">{textoFranja(order.ventana)}</p>
-                      </div>
-                    </div>
-                  ))}
+                  {cola.map((order) => {
+                    const cuerpo = (
+                      <>
+                        <div className="grid h-8 w-8 place-items-center rounded-full bg-orange-soft text-xs font-black text-primary">{order.orden || ""}</div>
+                        <div className="min-w-0">
+                          <p className="text-[10px] font-extrabold text-order-blue">#{order.numeroPedido}</p>
+                          <h3 className="truncate text-sm font-extrabold">{order.customer}</h3>
+                          <p className="text-[10px] text-muted-foreground">{puedeOmitir ? "Toca para entregar" : textoFranja(order.ventana)}</p>
+                        </div>
+                      </>
+                    );
+                    const clase = "soft-card grid grid-cols-[34px_minmax(0,1fr)] items-center gap-3 p-3";
+                    return puedeOmitir ? (
+                      <Link key={order.id} to="/orders/$id" params={{ id: order.id }} className={clase}>{cuerpo}</Link>
+                    ) : (
+                      <div key={order.id} className={clase}>{cuerpo}</div>
+                    );
+                  })}
                 </div>
               ) : null}
               {omitidos.map((order) => (
