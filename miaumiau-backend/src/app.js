@@ -113,7 +113,8 @@ app.set('trust proxy', true);
 // Middlewares de seguridad
 app.use(helmet({
   // El portal y la app del repartidor viven en otro origen. same-origin bloquea esas respuestas.
-  crossOriginResourcePolicy: { policy: 'cross-origin-allow-popups' },
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+  crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
 }));
 app.use(compression({
   filter: (req, res) => {
