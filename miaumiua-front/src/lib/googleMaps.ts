@@ -1,4 +1,6 @@
 import { vigilarAvisoMaps } from "./maps-auth.mjs";
+import { pedirRutaCallesVarias } from "./rutaCalles";
+import { esTrazoCalle } from "./trazo-calles.mjs";
 
 type MapsWindow = Window & {
   __MAPS_KEY__?: string;
@@ -77,7 +79,13 @@ function prepararAuthMaps() {
 async function asegurarDirections() {
   const maps = (window as MapsWindow).google?.maps;
   if (!maps || maps.DirectionsService) return;
-  if (typeof maps.importLibrary === "function") await maps.importLibrary("routes");
+  if (typeof maps.importLibrary !== "function") return;
+  const lib = await maps.importLibrary("routes") as {
+    DirectionsService?: NonNullable<MapsWindow["google"]>["maps"]["DirectionsService"];
+    DirectionsRenderer?: NonNullable<MapsWindow["google"]>["maps"]["DirectionsRenderer"];
+  };
+  if (lib?.DirectionsService) maps.DirectionsService = lib.DirectionsService;
+  if (lib?.DirectionsRenderer) maps.DirectionsRenderer = lib.DirectionsRenderer;
 }
 
 async function asegurarPlaces() {
@@ -99,7 +107,7 @@ export function loadMaps(key: string) {
   if (mapsPromise) return mapsPromise;
   mapsPromise = new Promise((resolve, reject) => {
     const script = document.createElement("script");
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&libraries=places`;
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&libraries=places,routes`;
     script.async = true;
     script.onload = () => {
       void Promise.all([asegurarDirections(), asegurarPlaces()]).then(() => resolve(), reject);
@@ -154,7 +162,14 @@ export function decodePolyline(encoded: string): { lat: number; lng: number }[] 
 }
 
 type Punto = { lat: number; lng: number };
-type LatLng = { lat: () => number; lng: () => number };
+type LatLng = { lat: number | (() => number); lng: number | (() => number) };
+
+function coord(punto: LatLng): Punto {
+  return {
+    lat: typeof punto.lat === "function" ? punto.lat() : Number(punto.lat),
+    lng: typeof punto.lng === "function" ? punto.lng() : Number(punto.lng),
+  };
+}
 type DirectionsLeg = {
   duration?: { value?: number };
   steps?: Array<{ path?: LatLng[] }>;
@@ -179,11 +194,11 @@ export function pathDesdeDirections(result: DirectionsResult): Punto[] {
   const puntos: Punto[] = [];
   for (const leg of route.legs || []) {
     for (const step of leg.steps || []) {
-      for (const punto of step.path || []) puntos.push({ lat: punto.lat(), lng: punto.lng() });
+      for (const punto of step.path || []) puntos.push(coord(punto));
     }
   }
   if (puntos.length > 2) return puntos;
-  return (route.overview_path || []).map((punto) => ({ lat: punto.lat(), lng: punto.lng() }));
+  return (route.overview_path || []).map(coord);
 }
 
 export function minutosDesdeDirections(result: DirectionsResult): number {
@@ -212,7 +227,8 @@ export function pedirTrazoCalles(maps: DirectionsMaps | null, puntos: Punto[]): 
         return resolve(vacio);
       }
       const result = res as DirectionsResult;
-      resolve({ path: pathDesdeDirections(result), minutos: minutosDesdeDirections(result) });
+      const path = pathDesdeDirections(result);
+      resolve({ path: esTrazoCalle(path, slice.length) ? path : [], minutos: minutosDesdeDirections(result) });
     });
   });
   if (puntos.length <= 27) return tramo(puntos);
@@ -231,6 +247,18 @@ export function pedirTrazoCalles(maps: DirectionsMaps | null, puntos: Punto[]): 
     return { path: out, minutos };
   })();
 }
+
+export async function pedirTrazoRuta(maps: DirectionsMaps | null, puntos: Punto[]): Promise<TrazoCalles> {
+  const google = await pedirTrazoCalles(maps, puntos);
+  if (esTrazoCalle(google.path, puntos.length)) return google;
+  try {
+    return await pedirRutaCallesVarias(puntos);
+  } catch {
+    return { path: [], minutos: 0 };
+  }
+}
+
+export { esTrazoCalle };
 
 export function pin(maps: NonNullable<ReturnType<typeof mapsApi>>, fill: string, label: string, ink = "#FFFFFF") {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28"><circle cx="14" cy="14" r="12" fill="${fill}" stroke="#111111" stroke-width="2"/><text x="14" y="18" text-anchor="middle" font-size="11" font-family="sans-serif" font-weight="700" fill="${ink}">${label}</text></svg>`;
