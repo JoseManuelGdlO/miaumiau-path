@@ -45,6 +45,39 @@ export function splitRuta(path: Punto[] | undefined, here: Punto | null) {
   };
 }
 
+export async function pedirRutaCallesVarias(puntos: Punto[], httpGet: typeof fetch = fetch) {
+  const vacio = { path: [] as Punto[], minutos: 0 };
+  if (puntos.length < 2) return vacio;
+  const coords = puntos.map((punto) => `${punto.lng},${punto.lat}`).join(";");
+  try {
+    const res = await httpGet(`https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson`);
+    const data = await res.json() as { routes?: Array<{ duration?: number; geometry?: { coordinates?: number[][] } }> };
+    const path: Punto[] = [];
+    for (const pair of data?.routes?.[0]?.geometry?.coordinates || []) {
+      if (!Array.isArray(pair) || pair.length < 2) continue;
+      const lng = Number(pair[0]);
+      const lat = Number(pair[1]);
+      if (Number.isFinite(lat) && Number.isFinite(lng)) path.push({ lat, lng });
+    }
+    if (path.length > puntos.length) {
+      return { path, minutos: Math.round((Number(data?.routes?.[0]?.duration) || 0) / 60) };
+    }
+  } catch {
+    // shortcut: si el viaje completo falla, se pide tramo por tramo
+  }
+  const tramos: Punto[][] = [];
+  for (let i = 1; i < puntos.length; i += 1) {
+    tramos.push(await pedirRutaCalles(puntos[i - 1], puntos[i], httpGet));
+  }
+  const out: Punto[] = [];
+  for (const tramo of tramos) {
+    if (tramo.length < 2) return vacio;
+    if (out.length) out.push(...tramo.slice(1));
+    else out.push(...tramo);
+  }
+  return { path: out, minutos: 0 };
+}
+
 export async function pedirRutaCalles(origen: Punto, destino: Punto, httpGet: typeof fetch = fetch) {
   const sello = selloRuta(origen, destino);
   const hit = memo.get(sello);

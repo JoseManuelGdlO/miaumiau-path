@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { siteSettingsService } from "@/services/siteSettingsService";
-import { decodePolyline, loadMaps, mapsApi, mapsKey, pedirTrazoCalles, pin } from "@/lib/googleMaps";
+import { decodePolyline, esTrazoCalle, loadMaps, mapsApi, mapsKey, pedirTrazoRuta, pin } from "@/lib/googleMaps";
 
 const ROSA = "#E83E8C";
 const NARANJA = "#FF6300";
@@ -91,11 +91,15 @@ export function MapaRutaPlaneada({
   const node = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapHandle | null>(null);
   const lineRef = useRef<LineHandle | null>(null);
+  const bordeRef = useRef<LineHandle | null>(null);
   const pinsRef = useRef<Overlay[]>([]);
   const sello = useRef("");
   const [apagada, setApagada] = useState(false);
   const [failed, setFailed] = useState(false);
   const [buscando, setBuscando] = useState(false);
+  const [trazando, setTrazando] = useState(false);
+  const [soloRectas, setSoloRectas] = useState(false);
+  const [minutosTrazo, setMinutosTrazo] = useState(0);
   const [stops, setStops] = useState<Stop[]>([]);
   const [bodega, setBodega] = useState<Punto | null>(null);
   const clave = paradas.map((parada) => `${parada.orden_entrega}:${parada.lat},${parada.lng}:${parada.direccion || ""}`).join("|");
@@ -199,6 +203,7 @@ export function MapaRutaPlaneada({
           gestureHandling: "cooperative",
         });
         lineRef.current = null;
+        bordeRef.current = null;
       }
       const map = mapRef.current;
       for (const pinMark of pinsRef.current) pinMark.setMap(null);
@@ -230,19 +235,40 @@ export function MapaRutaPlaneada({
         : stops.map((row) => row.punto);
       if (puntos.length < 2) {
         lineRef.current?.setMap(null);
+        bordeRef.current?.setMap(null);
         return;
       }
+      setTrazando(true);
       let path = decodePolyline(polylineEncoded || "");
-      if (path.length < 2) {
+      let minutos = 0;
+      if (!esTrazoCalle(path, puntos.length)) {
         try {
-          const trazo = await pedirTrazoCalles(maps, puntos);
+          const trazo = await pedirTrazoRuta(maps, puntos);
           path = trazo.path;
+          minutos = trazo.minutos;
         } catch {
           path = [];
         }
       }
       if (!vivo) return;
-      if (path.length < 2) path = puntos;
+      const calles = esTrazoCalle(path, puntos.length);
+      if (!calles) path = puntos;
+      setSoloRectas(!calles);
+      setMinutosTrazo(minutos);
+      setTrazando(false);
+      if (!bordeRef.current) {
+        bordeRef.current = new maps.Polyline({
+          map,
+          path,
+          strokeColor: "#FFFFFF",
+          strokeWeight: 8,
+          strokeOpacity: 0.95,
+          zIndex: 1,
+        });
+      } else {
+        bordeRef.current.setMap(map);
+        bordeRef.current.setPath?.(path);
+      }
       if (!lineRef.current) {
         lineRef.current = new maps.Polyline({
           map,
@@ -250,14 +276,17 @@ export function MapaRutaPlaneada({
           strokeColor: NARANJA,
           strokeWeight: 5,
           strokeOpacity: 0.95,
-          zIndex: 1,
+          zIndex: 2,
         });
       } else {
         lineRef.current.setMap(map);
         lineRef.current.setPath?.(path);
       }
     }).catch(() => {
-      if (vivo) setFailed(true);
+      if (vivo) {
+        setTrazando(false);
+        setFailed(true);
+      }
     });
     return () => {
       vivo = false;
@@ -269,7 +298,7 @@ export function MapaRutaPlaneada({
     return (
       <div className="overflow-hidden rounded-lg border bg-card">
         <p className="px-3 py-2 text-xs font-medium text-muted-foreground">Ruta planeada · ubicando {paradas.length} paradas</p>
-        <div className="h-64 w-full bg-muted" />
+        <div className="h-80 w-full bg-muted" />
       </div>
     );
   }
@@ -277,7 +306,7 @@ export function MapaRutaPlaneada({
     return (
       <div className="overflow-hidden rounded-lg border bg-card">
         <p className="px-3 py-2 text-xs font-medium text-muted-foreground">Ruta planeada · sin paradas ubicadas</p>
-        <div className="mx-3 mb-3 flex h-64 items-end rounded-md bg-muted p-3">
+        <div className="mx-3 mb-3 flex h-80 items-end rounded-md bg-muted p-3">
           <p className="text-sm text-foreground">Esas direcciones no se encontraron en el mapa. Comunícate a soporte para confirmarlas.</p>
         </div>
       </div>
@@ -288,19 +317,24 @@ export function MapaRutaPlaneada({
     ? [bodega, ...stops.map((row) => row.punto), bodega]
     : stops.map((row) => row.punto);
   const kmGuardados = Number(distanciaEstimada) > 0 ? Math.round((Number(distanciaEstimada) / 30) * 60) : 0;
-  const viaje = minutosPorDistancia(puntosTiempo) || kmGuardados;
+  const viaje = Number(tiempoEstimado) > 0
+    ? Math.round(Number(tiempoEstimado))
+    : minutosTrazo || minutosPorDistancia(puntosTiempo) || kmGuardados;
   const minutos = textoMinutosRuta(viaje + stops.length * 5);
+  const leyenda = soloRectas
+    ? "El número de cada pin es el orden de entrega. El pin verde B es la bodega. No se pudo trazar por calles: la línea naranja une las paradas en recta."
+    : trazando
+      ? "Trazando el recorrido por calles…"
+      : "El número de cada pin es el orden de entrega. El pin verde B es la bodega. La línea naranja es el recorrido por calles.";
 
   return (
     <div className="overflow-hidden rounded-lg border bg-card">
       <p className="px-3 pt-2 pb-0 text-base text-foreground">
         Tiempo de ruta estimado{minutos ? ` ${minutos}` : ""}
       </p>
-      <p className="px-3 pb-2 text-xs text-muted-foreground">
-        Leyenda: el número de cada pin es el orden de entrega. El pin verde B es la bodega. Es solo una referencia del recorrido.
-      </p>
+      <p className="px-3 pb-2 text-xs text-muted-foreground">{leyenda}</p>
       {sinMapa ? (
-        <div className="mx-3 mb-3 flex h-64 items-end rounded-md bg-muted p-3">
+        <div className="mx-3 mb-3 flex h-80 items-end rounded-md bg-muted p-3">
           <p className="text-sm text-foreground">
             {apagada
               ? "Google Maps está apagado. Las paradas siguen numeradas en la lista."
@@ -310,7 +344,7 @@ export function MapaRutaPlaneada({
           </p>
         </div>
       ) : (
-        <div ref={node} className="h-64 w-full bg-muted" />
+        <div ref={node} className="h-80 w-full bg-muted" />
       )}
     </div>
   );
