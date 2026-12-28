@@ -356,7 +356,7 @@ const InventarioFormModal = ({ isOpen, onClose, onSuccess, inventario }: Inventa
                   <Label>Categoría *</Label>
                   <Select value={formData.fkid_categoria || undefined} onValueChange={(value) => value && setField("fkid_categoria", value)}>
                     <SelectTrigger className={mark("fkid_categoria")}>
-                      <SelectValue placeholder="Categoría">{label(categoriasLista, formData.fkid_categoria, inventario?.categoria?.nombre)}</SelectValue>
+                      <SelectValue placeholder="Categoría">{label(categoriasLista, formData.fkid_categoria, inventario?.categoria?.nombre) || "Categoría"}</SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       {categoriasLista.map((item) => (
@@ -369,7 +369,7 @@ const InventarioFormModal = ({ isOpen, onClose, onSuccess, inventario }: Inventa
                   <Label>Peso *</Label>
                   <Select value={formData.fkid_peso || undefined} onValueChange={(value) => value && setField("fkid_peso", value)}>
                     <SelectTrigger className={mark("fkid_peso")}>
-                      <SelectValue placeholder="Peso">{pesoActual ? `${pesoActual.cantidad} ${pesoActual.unidad_medida}` : undefined}</SelectValue>
+                      <SelectValue placeholder="Peso">{pesoActual ? `${pesoActual.cantidad} ${pesoActual.unidad_medida}` : "Peso"}</SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       {pesosLista.map((item) => (
@@ -384,7 +384,7 @@ const InventarioFormModal = ({ isOpen, onClose, onSuccess, inventario }: Inventa
                   <Label>Proveedor *</Label>
                   <Select value={formData.fkid_proveedor || undefined} onValueChange={(value) => value && setField("fkid_proveedor", value)}>
                     <SelectTrigger className={mark("fkid_proveedor")}>
-                      <SelectValue placeholder="Proveedor">{label(proveedoresLista, formData.fkid_proveedor, inventario?.proveedor?.nombre)}</SelectValue>
+                      <SelectValue placeholder="Proveedor">{label(proveedoresLista, formData.fkid_proveedor, inventario?.proveedor?.nombre) || "Proveedor"}</SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       {proveedoresLista.map((item) => (
@@ -398,7 +398,7 @@ const InventarioFormModal = ({ isOpen, onClose, onSuccess, inventario }: Inventa
                   <Select value={formData.fkid_ciudad || undefined} onValueChange={(value) => value && setField("fkid_ciudad", value)}>
                     <SelectTrigger className={mark("fkid_ciudad")}>
                       <SelectValue placeholder="Ciudad de este inventario">
-                        {label(ciudadesLista, formData.fkid_ciudad, inventario?.ciudad ? `${inventario.ciudad.nombre} — ${inventario.ciudad.departamento}` : undefined)}
+                        {label(ciudadesLista, formData.fkid_ciudad, inventario?.ciudad?.nombre) || "Ciudad de este inventario"}
                       </SelectValue>
                     </SelectTrigger>
                     <SelectContent>

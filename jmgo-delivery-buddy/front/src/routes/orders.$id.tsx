@@ -815,7 +815,7 @@ function OrderFlow({
           ) : null}
           {order.minutos ? <p className="mt-3 flex items-center gap-1.5 text-[11px] font-bold text-muted-foreground"><Clock3 size={12} className="text-primary" />{order.minutos} min de traslado</p> : null}
           <p className="mt-4 text-[10px] font-black uppercase text-muted-foreground">Dirección</p>
-          <div className="mt-1 flex gap-2 text-xs"><MapPin size={17} className="shrink-0 text-primary" /><p>{order.address} {order.area} Durango, Dgo.</p></div>
+          <div className="mt-1 flex gap-2 text-xs"><MapPin size={17} className="shrink-0 text-primary" /><p>{order.address} {order.area}</p></div>
           <p className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground"><Clock3 size={12} className="text-primary" />{textoFranja(order.ventana)}</p>
         </section>
 
@@ -828,7 +828,7 @@ function OrderFlow({
               fallbackUrl={mapUrl}
               navigateUrl={coords.link_navegacion}
               polyline={coords.polyline}
-              address={`${order.address} ${order.area} Durango`.trim()}
+              address={`${order.address} ${order.area}`.trim()}
             />
           </section>
         ) : null}

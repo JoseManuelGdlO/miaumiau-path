@@ -19,15 +19,79 @@ function graph(overrides = {}) {
     }),
     initiateCoexistenceSync: async () => ({}),
     unsubscribeWabaApp: async () => ({}),
+    listBusinessCatalogs: async () => [],
+    createBusinessCatalog: async () => ({ id: 'cat-test' }),
+    listCatalogFeeds: async () => [],
+    createCatalogFeed: async () => ({ id: 'feed-test' }),
+    listWabaCatalogs: async () => [],
+    connectWabaCatalog: async () => ({ success: true }),
     ...overrides
   };
 }
 
-test('el alta deja un perfil pendiente y el signup guarda el número', async () => {
+function findCity(cityId) {
+  return Promise.resolve({ id: cityId, nombre: 'Ciudad', slug: 'CIUDAD' });
+}
+
+test('al conectar el número guarda el catálogo de la ciudad', async () => {
+  process.env.BASE_URL = 'https://api.ejemplo.mx';
   const repo = memoryRepo();
-  const issued = await issueCityProfile({ repo, cityId: 7, now: Date.parse('2026-10-29T00:00:00Z') });
+  const issued = await issueCityProfile({ repo, cityId: 6 });
+  const connectWabaCatalog = jest.fn(async () => ({ success: true }));
   const result = await completeEmbeddedSignup({
     repo,
+    findCity,
+    graph: graph({
+      listBusinessCatalogs: async () => [],
+      createBusinessCatalog: async () => ({ id: 'cat-6' }),
+      listCatalogFeeds: async () => [],
+      createCatalogFeed: async () => ({ id: 'feed-6' }),
+      listWabaCatalogs: async () => [],
+      connectWabaCatalog
+    }),
+    findCity: async () => ({ id: 6, nombre: 'Mazatlan', slug: 'MAZATLAN' }),
+    token: issued.invite.token,
+    code: 'code-1',
+    wabaId: 'waba-6',
+    phoneNumberId: 'phone-1',
+    businessId: 'biz-1',
+    event: 'FINISH'
+  });
+  expect(result.profile.phone_number_id).toBe('phone-1');
+  expect(result.profile.catalog_id).toBe('cat-6');
+  expect(result.profile.catalog_sync_error).toBeNull();
+  expect(connectWabaCatalog).toHaveBeenCalledWith('waba-6', 'cat-6', 'tok-ciudad');
+});
+
+test('si el catálogo falla, el número queda conectado y el error se guarda', async () => {
+  process.env.BASE_URL = 'https://api.ejemplo.mx';
+  const repo = memoryRepo();
+  const issued = await issueCityProfile({ repo, cityId: 6 });
+  const result = await completeEmbeddedSignup({
+    repo,
+    findCity,
+    graph: graph({
+      listWabaCatalogs: async () => { throw new Error('sin permiso de catálogo'); }
+    }),
+    findCity: async () => ({ id: 6, nombre: 'Mazatlan', slug: 'MAZATLAN' }),
+    token: issued.invite.token,
+    code: 'code-1',
+    wabaId: 'waba-6',
+    phoneNumberId: 'phone-1',
+    businessId: 'biz-1',
+    event: 'FINISH'
+  });
+  expect(result.profile.phone_number_id).toBe('phone-1');
+  expect(result.profile.catalog_id).toBeNull();
+  expect(result.profile.catalog_sync_error).toBe('sin permiso de catálogo');
+});
+
+test('el alta deja un perfil pendiente y el signup guarda el número', async () => {
+  const repo = memoryRepo();
+  const issued = await issueCityProfile({ repo, cityId: 7 });
+  const result = await completeEmbeddedSignup({
+    repo,
+    findCity,
     graph: graph(),
     token: issued.invite.token,
     code: 'code-1',
@@ -52,6 +116,7 @@ test('un número repetido no pisa la otra ciudad', async () => {
   const sync = jest.fn(async () => ({}));
   await expect(completeEmbeddedSignup({
     repo,
+    findCity,
     graph: graph({
       subscribeWabaApp: subscribe,
       ensurePlatformCanManageWaba: manage,
@@ -74,6 +139,7 @@ test('si la sync falla, la conexión queda y el error se guarda', async () => {
   const issued = await issueCityProfile({ repo, cityId: 3 });
   const result = await completeEmbeddedSignup({
     repo,
+    findCity,
     graph: graph({
       listWabaPhoneNumbers: async () => [{ id: 'phone-3', display_phone_number: '+52 618 333 3333' }],
       getPhoneNumberDetails: async () => ({
@@ -99,6 +165,7 @@ test('regenerar conectada es 409 y desconectar entrega otro link', async () => {
   const issued = await issueCityProfile({ repo, cityId: 4 });
   await completeEmbeddedSignup({
     repo,
+    findCity,
     graph: graph(),
     token: issued.invite.token,
     code: 'c',
@@ -153,6 +220,7 @@ test('desconectar limpia el perfil aunque el token guardado sea inválido', asyn
   const unsub = jest.fn();
   const disconnected = await disconnectCityWhatsapp({
     repo,
+    findCity,
     graph: graph({ unsubscribeWabaApp: unsub }),
     cityId: 10
   });
@@ -172,6 +240,7 @@ test('un duplicate en la base devuelve 409 y no cambia el perfil', async () => {
   };
   await expect(completeEmbeddedSignup({
     repo,
+    findCity,
     graph: graph(),
     token: issued.invite.token,
     code: 'code-1',
@@ -193,6 +262,7 @@ test('si el número pedido no está en la lista, se resuelve con getPhoneNumberD
   }));
   const result = await completeEmbeddedSignup({
     repo,
+    findCity,
     graph: graph({
       listWabaPhoneNumbers: async () => [{ id: 'phone-1', display_phone_number: '+52 1' }],
       getPhoneNumberDetails: details
@@ -212,6 +282,7 @@ test('si getPhoneNumberDetails falla al resolver el número pedido, el perfil no
   const issued = await issueCityProfile({ repo, cityId: 14 });
   await expect(completeEmbeddedSignup({
     repo,
+    findCity,
     graph: graph({
       listWabaPhoneNumbers: async () => [{ id: 'phone-1', display_phone_number: '+52 1' }],
       getPhoneNumberDetails: async () => { throw new Error('no está'); }
@@ -241,6 +312,7 @@ test('SequelizeUniqueConstraintError en update devuelve 409 y no cambia el perfi
   };
   await expect(completeEmbeddedSignup({
     repo,
+    findCity,
     graph: graph(),
     token: issued.invite.token,
     code: 'code-1',

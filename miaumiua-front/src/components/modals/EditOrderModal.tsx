@@ -48,7 +48,7 @@ import type { Package } from "@/services/packagesService";
 import { AVISO_SIN_UBICAR, direccionConCp, pinDelFormulario } from "@/services/mapsService";
 import { AddressPinField, type PinPedido } from "@/components/AddressPinField";
 import { CamposDireccion } from "@/components/CamposDireccion";
-import { PARTES_VACIAS, hayPartes, partesDe, type DireccionPartes } from "@/lib/direccionPedido";
+import { PARTES_VACIAS, faltaDireccion, hayPartes, partesDe, type DireccionPartes } from "@/lib/direccionPedido";
 import { ConfirmCloseDialog, useConfirmClose } from "@/components/ConfirmClose";
 
 interface ProductFormData {
@@ -473,10 +473,11 @@ const EditOrderModal = ({ open, onOpenChange, order, onOrderUpdated }: EditOrder
     }
 
     const codigoPostal = formData.codigo_postal.replace(/\D/g, "").slice(0, 5);
-    if (codigoPostal.length !== 5) {
+    const falta = faltaDireccion(partesDe(partes), codigoPostal);
+    if (falta) {
       toast({
-        title: "Código postal",
-        description: "Agrega el código postal de 5 dígitos para ubicar la casa.",
+        title: "Dirección",
+        description: falta,
         variant: "destructive",
       });
       return;
@@ -546,6 +547,7 @@ const EditOrderModal = ({ open, onOpenChange, order, onOrderUpdated }: EditOrder
         codigoPostal,
         ciudad: ciudad?.nombre,
         estado: ciudad?.departamento,
+        fkid_ciudad: ciudad?.id,
         pin: pinPedido,
       });
       if (ubicado.sinUbicar) {
@@ -824,6 +826,7 @@ const EditOrderModal = ({ open, onOpenChange, order, onOrderUpdated }: EditOrder
                 <AddressPinField
                   direccion={formData.direccion_entrega}
                   codigoPostal={formData.codigo_postal}
+                  ciudad={cities.find((row) => String(row.id) === formData.fkid_ciudad) || order.ciudad}
                   onDireccion={(value) => setFormData((prev) => ({ ...prev, direccion_entrega: value }))}
                   onCodigoPostal={(value) => setFormData((prev) => ({ ...prev, codigo_postal: value }))}
                   pin={pinPedido}

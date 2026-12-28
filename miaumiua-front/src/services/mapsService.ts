@@ -38,9 +38,10 @@ export async function ubicarDireccion(
   codigo_postal?: string,
   estado?: string,
   colonia?: string,
+  fkid_ciudad?: number,
 ): Promise<{ lat: number; lng: number; place_id?: string | null; geocode_precision?: string | null } | false | null> {
   try {
-    const res = await mapsService.geocodeAddress(address, ciudad, colonia, codigo_postal, estado);
+    const res = await mapsService.geocodeAddress(address, ciudad, colonia, codigo_postal, estado, fkid_ciudad);
     if (res?.success && res.data?.lat != null && res.data?.lng != null) {
       return {
         lat: res.data.lat,
@@ -64,16 +65,18 @@ export async function pinDelFormulario(opts: {
   codigoPostal: string;
   ciudad?: string;
   estado?: string;
+  fkid_ciudad?: number;
   pin?: { lat: number; lng: number; place_id?: string | null; geocode_precision?: GeocodePrecision | null; coordenadas_verificadas?: boolean } | null;
 }) {
   const listo = Boolean(opts.pin?.lat != null && opts.pin?.lng != null && (opts.pin.place_id || opts.pin.coordenadas_verificadas));
   if (listo && opts.pin) return { pin: opts.pin, sinUbicar: false };
   const hallado = await ubicarDireccion(
-    busquedaDe(opts.escrita, opts.partes, opts.codigoPostal, opts.ciudad),
+    busquedaDe(opts.escrita, opts.partes, opts.codigoPostal, opts.ciudad, opts.estado),
     opts.ciudad,
     opts.codigoPostal,
     opts.estado,
     opts.partes.colonia || undefined,
+    opts.fkid_ciudad,
   );
   if (hallado && hallado !== null) {
     return {
@@ -178,11 +181,12 @@ class MapsService {
     ciudad?: string,
     colonia?: string,
     codigo_postal?: string,
-    estado?: string
+    estado?: string,
+    fkid_ciudad?: number,
   ): Promise<GeocodeResponse> {
     return this.request<GeocodeResponse>('/maps/geocode', {
       method: 'POST',
-      body: JSON.stringify({ address, ciudad, colonia, codigo_postal, estado }),
+      body: JSON.stringify({ address, ciudad, colonia, codigo_postal, estado, fkid_ciudad }),
     });
   }
 

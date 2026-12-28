@@ -1,4 +1,5 @@
 const { httpError } = require('../utils/httpError');
+const { ensureCityCatalog } = require('./cityCatalogService');
 const { encryptCredentialsPayload, decryptMetaAccessToken } = require('../utils/credentialsCrypto');
 const {
   hashInviteToken,
@@ -92,8 +93,14 @@ function pickPhone(phones, preferredId) {
   return phones[0];
 }
 
+async function defaultFindCity(cityId) {
+  const { City } = require('../models');
+  const city = await City.findByPk(cityId, { attributes: ['id', 'nombre', 'slug'] });
+  return city ? city.toJSON() : null;
+}
+
 async function completeEmbeddedSignup({
-  repo, graph, token, code, wabaId, phoneNumberId, businessId, event, now = Date.now()
+  repo, graph, token, code, wabaId, phoneNumberId, businessId, event, now = Date.now(), findCity = defaultFindCity
 } = {}) {
   const exchangeCode = String(code || '').trim();
   if (!exchangeCode) throw httpError(400, 'Falta el código de Embedded Signup.');
@@ -161,12 +168,37 @@ async function completeEmbeddedSignup({
     throw error;
   }
 
+  let catalogId = null;
+  let catalogSyncError = null;
+  try {
+    const city = await findCity(updated.city_id);
+    const catalog = await ensureCityCatalog({
+      graph,
+      token: accessToken,
+      businessId: businessId || updated.business_id,
+      wabaId: resolvedWabaId,
+      city
+    });
+    catalogId = catalog.catalogId;
+    catalogSyncError = catalog.error;
+  } catch (error) {
+    catalogSyncError = error.message;
+    console.warn('embedded signup: no se pudo conectar el catálogo de la ciudad', error.message);
+  }
+
+  updated = await repo.update(updated.id, {
+    catalog_id: catalogId,
+    catalog_sync_error: catalogSyncError
+  });
+
   return {
     profile: updated,
     displayPhoneNumber: updated.display_phone,
     coexistenceEnabled,
     phoneNumberId: resolvedPhoneNumberId,
-    wabaId: resolvedWabaId
+    wabaId: resolvedWabaId,
+    catalogId,
+    catalogSyncError
   };
 }
 
@@ -203,6 +235,8 @@ function backfillProfiles({ cityIds, existingCityIds, now = Date.now() } = {}) {
       access_token_encrypted: null,
       coexistence_enabled: false,
       coexistence_sync_error: null,
+      catalog_id: null,
+      catalog_sync_error: null,
       created_at: new Date(now),
       updated_at: new Date(now)
     });

@@ -34,6 +34,7 @@ export interface City {
   nombre: string;
   departamento: string;
   direccion_operaciones: string;
+  codigo_postal_operaciones?: string | null;
   estado_inicial: 'activa' | 'inactiva' | 'en_construccion' | 'mantenimiento' | 'suspendida';
   numero_zonas_entrega: number;
   area_cobertura: string;
@@ -87,6 +88,7 @@ export interface CreateCityData {
   nombre: string;
   departamento: string;
   direccion_operaciones: string;
+  codigo_postal_operaciones: string;
   estado_inicial?: 'activa' | 'inactiva' | 'en_construccion' | 'mantenimiento' | 'suspendida';
   numero_zonas_entrega?: number;
   area_cobertura?: string;
@@ -108,6 +110,7 @@ export interface UpdateCityData {
   nombre?: string;
   departamento?: string;
   direccion_operaciones?: string;
+  codigo_postal_operaciones?: string;
   estado_inicial?: 'activa' | 'inactiva' | 'en_construccion' | 'mantenimiento' | 'suspendida';
   numero_zonas_entrega?: number;
   area_cobertura?: string;

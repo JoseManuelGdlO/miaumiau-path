@@ -893,18 +893,9 @@ const RouteManagement = () => {
               horario: order.horario_preferente,
                 geocode_precision: order.geocode_precision,
                 coordenadas_verificadas: Boolean(order.coordenadas_verificadas),
-                coordinates: (() => {
-                  const latPedido = Number(order.lat);
-                  const lngPedido = Number(order.lng);
-                  if (Number.isFinite(latPedido) && Number.isFinite(lngPedido) && latPedido && lngPedido) {
-                    return { lat: latPedido, lng: lngPedido };
-                  }
-                  const pin = String(order.notas || "").match(/^pin:(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/);
-                  if (pin) return { lat: Number(pin[1]), lng: Number(pin[2]) };
-                  const lat = Number(order.cliente?.lat);
-                  const lng = Number(order.cliente?.lng);
-                  return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : { lat: 0, lng: 0 };
-                })(),
+                colonia: order.direccion_partes?.colonia,
+                codigo_postal: (order.direccion_entrega || "").match(/\b(\d{5})\b/)?.[1],
+                coordinates: puntoPedido(order) || { lat: 0, lng: 0 },
               route: null,
               driver: null
               };
@@ -915,6 +906,7 @@ const RouteManagement = () => {
               nombre: cities.find(c => c.id.toString() === selectedCity)!.nombre,
               departamento: cities.find(c => c.id.toString() === selectedCity)!.departamento,
               direccion_operaciones: cities.find(c => c.id.toString() === selectedCity)!.direccion_operaciones,
+              codigo_postal_operaciones: cities.find(c => c.id.toString() === selectedCity)!.codigo_postal_operaciones,
               entregas_por_horario: cities.find(c => c.id.toString() === selectedCity)!.entregas_por_horario,
               prioridad_ruta: cities.find(c => c.id.toString() === selectedCity)!.prioridad_ruta,
             } : undefined}
@@ -964,9 +956,9 @@ const RouteManagement = () => {
                       const pedidosToAssign = orders.map((order, index) => {
                         // Obtener coordenadas del pedido original desde availableOrders
                         const originalOrder = availableOrders.find(o => o.id === order.id);
-                        const pin = String(originalOrder?.notas || "").match(/^pin:(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/);
-                        const lat = pin ? Number(pin[1]) : Number(originalOrder?.cliente?.lat ?? order.coordinates?.lat);
-                        const lng = pin ? Number(pin[2]) : Number(originalOrder?.cliente?.lng ?? order.coordinates?.lng);
+                        const propio = puntoPedido(originalOrder);
+                        const lat = Number(propio?.lat ?? order.coordinates?.lat);
+                        const lng = Number(propio?.lng ?? order.coordinates?.lng);
                         
                         const pedidoData: any = {
                           fkid_pedido: typeof order.id === 'string' ? parseInt(order.id) : order.id,

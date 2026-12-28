@@ -21,7 +21,13 @@ function graph() {
     listWabaPhoneNumbers: async () => [{ id: 'phone-1', display_phone_number: '+52 1' }],
     getPhoneNumberDetails: async () => ({ id: 'phone-1', display_phone_number: '+52 1', is_on_biz_app: false, platform_type: 'CLOUD_API' }),
     initiateCoexistenceSync: async () => ({}),
-    unsubscribeWabaApp: async () => ({})
+    unsubscribeWabaApp: async () => ({}),
+    listBusinessCatalogs: async () => [],
+    createBusinessCatalog: async () => ({ id: 'cat-test' }),
+    listCatalogFeeds: async () => [],
+    createCatalogFeed: async () => ({ id: 'feed-test' }),
+    listWabaCatalogs: async () => [],
+    connectWabaCatalog: async () => ({ success: true })
   };
 }
 
@@ -44,6 +50,7 @@ test('regenerar conectada es 409, desconectar sin número es 404 y la baja igual
   await completeEmbeddedSignup({
     repo,
     graph: graph(),
+    findCity: async () => ({ id: 8, nombre: 'Durango', slug: 'DURANGO' }),
     token: issued.invite.token,
     code: 'c',
     wabaId: 'w',

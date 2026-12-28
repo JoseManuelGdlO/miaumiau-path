@@ -36,7 +36,7 @@ import type { Package } from "@/services/packagesService";
 import { AVISO_SIN_UBICAR, direccionConCp, pinDelFormulario } from "@/services/mapsService";
 import { AddressPinField, type PinPedido } from "@/components/AddressPinField";
 import { CamposDireccion } from "@/components/CamposDireccion";
-import { PARTES_VACIAS, hayPartes, ocultaDireccion, partesDe, type DireccionPartes } from "@/lib/direccionPedido";
+import { PARTES_VACIAS, faltaDireccion, hayPartes, ocultaDireccion, partesDe, type DireccionPartes } from "@/lib/direccionPedido";
 import { DateField } from "@/components/ui/date-field";
 import { Loader2, Plus, Trash2, X, Package as PackageIcon, Package2, ChevronLeft, ChevronRight, MapPin, ShoppingBag, Tag, User } from "lucide-react";
 
@@ -369,10 +369,11 @@ const CreateOrderModal = ({ open, onOpenChange, onOrderCreated }: CreateOrderMod
     }
 
     const codigoPostal = formData.codigo_postal.replace(/\D/g, "").slice(0, 5);
-    if (codigoPostal.length !== 5) {
+    const falta = faltaDireccion(partesDe(partes), codigoPostal);
+    if (falta) {
       toast({
-        title: "Código postal",
-        description: "Agrega el código postal de 5 dígitos para ubicar la casa.",
+        title: "Dirección",
+        description: falta,
         variant: "destructive",
       });
       return;
@@ -443,6 +444,7 @@ const CreateOrderModal = ({ open, onOpenChange, onOrderCreated }: CreateOrderMod
         codigoPostal,
         ciudad: ciudad?.nombre,
         estado: ciudad?.departamento,
+        fkid_ciudad: ciudad?.id,
         pin: pinPedido,
       });
       if (ubicado.sinUbicar) {
@@ -615,7 +617,7 @@ const CreateOrderModal = ({ open, onOpenChange, onOrderCreated }: CreateOrderMod
   );
 
   function canNext() {
-    if (step === 1) return Boolean(formData.fkid_cliente && formData.direccion_entrega && formData.fkid_ciudad && formData.codigo_postal.replace(/\D/g, "").length === 5);
+    if (step === 1) return Boolean(formData.fkid_cliente && formData.direccion_entrega && formData.fkid_ciudad && !faltaDireccion(partesDe(partes), formData.codigo_postal));
     if (step === 2) {
       const hayProducto = products.some((p) => p.fkid_producto && p.producto && p.cantidad > 0);
       const hayPaquete = packages.some((p) => p.fkid_paquete && p.paquete && p.cantidad > 0);
@@ -796,6 +798,7 @@ const CreateOrderModal = ({ open, onOpenChange, onOrderCreated }: CreateOrderMod
                   <AddressPinField
                     direccion={formData.direccion_entrega}
                     codigoPostal={formData.codigo_postal}
+                    ciudad={cities.find((row) => String(row.id) === formData.fkid_ciudad)}
                     onDireccion={(value) => handleInputChange("direccion_entrega", value)}
                     onCodigoPostal={(value) => handleInputChange("codigo_postal", value)}
                     pin={pinPedido}

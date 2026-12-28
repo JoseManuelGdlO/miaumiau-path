@@ -1,5 +1,6 @@
 const {
   decodePolyline,
+  encodePolyline,
   hashParadas,
   gpsDe,
   construirTrazado,
@@ -20,6 +21,11 @@ test('decodePolyline lee el encoded de Google', () => {
   expect(puntos[0].lat).toBeCloseTo(38.5, 3);
   expect(puntos[0].lng).toBeCloseTo(-120.2, 3);
   expect(puntos[2].lat).toBeCloseTo(43.252, 3);
+});
+
+test('encodePolyline redondea el mismo trazo de Google', () => {
+  const puntos = decodePolyline(GOOGLE_LINE);
+  expect(decodePolyline(encodePolyline(puntos))).toEqual(puntos);
 });
 
 test('hashParadas cambia si se mueve una parada', () => {
@@ -280,7 +286,29 @@ test('con regresa_bodega el destino de Directions es la bodega', async () => {
   expect(params.waypoints).toBe('24.02,-104.66|24.03,-104.67');
 });
 
-test('si el pin estricto falla, la bodega igual abre y cierra la ruta', async () => {
+test('un pin guardado a miles de km no entra a la polyline', async () => {
+  const httpGet = jest.fn();
+  const ruta = {
+    id: 23,
+    ciudad: { nombre: 'Durango' },
+    polyline_encoded: GOOGLE_LINE,
+    polyline_hash: 'x',
+    pedidos: [
+      { orden_entrega: 1, estado_entrega: 'pendiente', lat: 24.02, lng: -104.66, pedido: { id: 1, numero_pedido: 'P-1', direccion_entrega: 'A' } },
+      { orden_entrega: 2, estado_entrega: 'pendiente', lat: 43.37, lng: -8.4, pedido: { id: 2, numero_pedido: 'P-2', direccion_entrega: 'Durango, España' } },
+    ],
+  };
+  const data = await construirTrazado(ruta, {
+    apiKey: 'k',
+    httpGet,
+    bodega: { lat: 24.0277, lng: -104.6532 },
+  });
+  expect(httpGet).not.toHaveBeenCalled();
+  expect(data.paradas.map((parada) => parada.pedido_id)).toEqual([1]);
+  expect(data.sin_coords).toEqual([{ pedido_id: 2, direccion: 'Durango, España' }]);
+});
+
+test('si la bodega no se ubica, no se inventa un pin', async () => {
   const httpGet = jest.fn(async (url) => {
     if (String(url).includes('geocode')) {
       return { data: { status: 'OK', results: [{ geometry: { location: { lat: 24.01, lng: -104.65 } } }] } };
@@ -308,9 +336,10 @@ test('si el pin estricto falla, la bodega igual abre y cierra la ruta', async ()
     resolver: { resolverDireccion: async () => null },
   });
   const dir = httpGet.mock.calls.find((call) => String(call[0]).includes('directions'));
-  expect(dir[1].params.origin).toBe('24.01,-104.65');
-  expect(dir[1].params.destination).toBe('24.01,-104.65');
-  expect(dir[1].params.waypoints).toBe('24.02,-104.66|24.03,-104.67');
+  expect(httpGet.mock.calls.some((call) => String(call[0]).includes('geocode'))).toBe(false);
+  expect(dir[1].params.origin).toBe('24.02,-104.66');
+  expect(dir[1].params.destination).toBe('24.03,-104.67');
+  expect(dir[1].params.waypoints).toBeUndefined();
 });
 
 test('tourPorTiempo reordena con waypoint_order y suma los legs', async () => {
@@ -421,6 +450,26 @@ test('sin regresa_bodega el destino de Directions es la última parada', async (
   expect(params.origin).toBe('24.01,-104.65');
   expect(params.destination).toBe('24.03,-104.67');
   expect(params.waypoints).toBe('24.02,-104.66');
+});
+
+test('asegurarPolyline parte Directions si hay más de 25 waypoints', async () => {
+  const httpGet = jest.fn(async () => ({
+    data: {
+      status: 'OK',
+      routes: [{ overview_polyline: { points: GOOGLE_LINE }, legs: [{ distance: { value: 1200 }, duration: { value: 180 } }] }],
+    },
+  }));
+  const paradas = Array.from({ length: 28 }, (_, i) => ({
+    orden: i + 1,
+    lat: 24.02 + i * 0.001,
+    lng: -104.66 - i * 0.001,
+  }));
+  const ruta = { polyline_encoded: '', polyline_hash: null, update: jest.fn(async (patch) => Object.assign(ruta, patch)) };
+  const geo = await asegurarPolyline(ruta, paradas, 'k', httpGet, { mapsApagada: false });
+  expect(httpGet.mock.calls.length).toBeGreaterThan(1);
+  expect(geo.encoded).toBeTruthy();
+  expect(geo.puntos.length).toBeGreaterThan(2);
+  expect(ruta.polyline_encoded).toBe(geo.encoded);
 });
 
 test('geocodePedido y asegurarPolyline no llaman HTTP si Maps está apagado', async () => {

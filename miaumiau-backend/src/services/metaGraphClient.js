@@ -93,6 +93,75 @@ async function initiateCoexistenceSync({ phoneNumberId, token, syncType }) {
   });
 }
 
+async function listBusinessCatalogs(businessId, token) {
+  const payload = await graphRequest({
+    method: 'GET',
+    path: `${businessId}/owned_product_catalogs`,
+    token,
+    query: { fields: 'id,name', limit: 100 }
+  });
+  return Array.isArray(payload.data) ? payload.data : [];
+}
+
+async function createBusinessCatalog(businessId, token, { name, vertical = 'commerce' } = {}) {
+  return graphRequest({
+    method: 'POST',
+    path: `${businessId}/owned_product_catalogs`,
+    token,
+    body: { name, vertical }
+  });
+}
+
+async function listCatalogFeeds(catalogId, token) {
+  const payload = await graphRequest({
+    method: 'GET',
+    path: `${catalogId}/product_feeds`,
+    token,
+    query: { fields: 'id,name,schedule,update_schedule', limit: 50 }
+  });
+  return Array.isArray(payload.data) ? payload.data : [];
+}
+
+async function createCatalogFeed(catalogId, token, { name, url } = {}) {
+  return graphRequest({
+    method: 'POST',
+    path: `${catalogId}/product_feeds`,
+    token,
+    body: {
+      name,
+      schedule: {
+        interval: 'DAILY',
+        url,
+        hour: 6,
+        timezone: 'America/Mexico_City'
+      },
+      update_schedule: {
+        interval: 'HOURLY',
+        url
+      }
+    }
+  });
+}
+
+async function listWabaCatalogs(wabaId, token) {
+  const payload = await graphRequest({
+    method: 'GET',
+    path: `${wabaId}/product_catalogs`,
+    token,
+    query: { fields: 'id,name' }
+  });
+  return Array.isArray(payload.data) ? payload.data : [];
+}
+
+async function connectWabaCatalog(wabaId, catalogId, token) {
+  return graphRequest({
+    method: 'POST',
+    path: `${wabaId}/product_catalogs`,
+    token,
+    query: { catalog_id: catalogId }
+  });
+}
+
 async function ensurePlatformCanManageWaba({ wabaId, plannerAccessToken } = {}) {
   const env = metaEnv();
   if (!env.accessToken) return { skipped: true, reason: 'no_platform_token', shared: false, assigned: false };
@@ -137,5 +206,11 @@ module.exports = {
   listWabaPhoneNumbers,
   getPhoneNumberDetails,
   initiateCoexistenceSync,
-  ensurePlatformCanManageWaba
+  ensurePlatformCanManageWaba,
+  listBusinessCatalogs,
+  createBusinessCatalog,
+  listCatalogFeeds,
+  createCatalogFeed,
+  listWabaCatalogs,
+  connectWabaCatalog
 };

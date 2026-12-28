@@ -55,3 +55,9 @@ export function shouldRefreshAfter(status) {
 export function keepSelection(selectedId) {
   return selectedId ?? null;
 }
+
+export function textoOmitirParadas(omitir) {
+  return omitir
+    ? 'Puede abrir, entregar u omitir cualquier parada. El orden no cambia.'
+    : 'Solo abre la parada en curso.';
+}

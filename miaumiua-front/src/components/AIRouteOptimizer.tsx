@@ -53,10 +53,21 @@ function haversineDistance(coord1: Coordinates, coord2: Coordinates): number {
 }
 
 // Geocodificar una dirección usando el backend
+const ESTADO_POR_CIUDAD: Record<string, string> = {
+  durango: "Durango",
+  chihuahua: "Chihuahua",
+  "ciudad juarez": "Chihuahua",
+  culiacan: "Sinaloa",
+  guadalajara: "Jalisco",
+  mazatlan: "Sinaloa",
+  saltillo: "Coahuila",
+};
+
 function estadoParaGeo(nombre?: string, departamento?: string) {
+  const clave = String(nombre || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  if (ESTADO_POR_CIUDAD[clave]) return ESTADO_POR_CIUDAD[clave];
   const dep = String(departamento || "").trim();
-  const nom = String(nombre || "").trim();
-  if (!dep || /bodega|almacen|almacén|sucursal/i.test(dep)) return nom;
+  if (!dep || /bodega|almacen|almacén|sucursal/i.test(dep)) return "";
   return dep;
 }
 
@@ -67,9 +78,9 @@ function puntoNumero(raw?: { lat?: unknown; lng?: unknown } | null): Coordinates
   return { lat, lng };
 }
 
-function esCentroCiudad(coords?: Coordinates | null) {
-  if (!coords) return false;
-  return Math.abs(coords.lat - 24.0277) < 0.0003 && Math.abs(coords.lng + 104.6532) < 0.0003;
+function esCentroCiudad(coords?: Coordinates | null, bodega?: Coordinates | null) {
+  if (!coords || !bodega) return false;
+  return Math.abs(coords.lat - bodega.lat) < 0.0003 && Math.abs(coords.lng - bodega.lng) < 0.0003;
 }
 
 function limpiarCalle(texto: string) {
@@ -85,7 +96,8 @@ async function geocodeAddress(
   ciudad?: string,
   colonia?: string,
   codigo_postal?: string,
-  estado?: string
+  estado?: string,
+  fkid_ciudad?: number,
 ): Promise<(Coordinates & { aproximado?: boolean }) | null> {
   const trimmedAddress = address?.trim();
   if (!trimmedAddress) {
@@ -98,7 +110,8 @@ async function geocodeAddress(
       ciudad,
       colonia,
       codigo_postal,
-      estado
+      estado,
+      fkid_ciudad,
     );
     
     if (response.success && response.data) {
@@ -110,7 +123,7 @@ async function geocodeAddress(
   }
 }
 
-async function ubicarDireccion(opts: {
+function consultaCompleta(opts: {
   address: string;
   ciudad?: string;
   colonia?: string;
@@ -118,11 +131,29 @@ async function ubicarDireccion(opts: {
   estado?: string;
 }) {
   const calle = limpiarCalle(opts.address);
-  const estado = opts.estado;
-  const ciudad = opts.ciudad;
-  const hit = await geocodeAddress(calle, ciudad, opts.colonia, opts.codigo_postal, estado)
-    || await geocodeAddress(opts.address, ciudad, opts.colonia, opts.codigo_postal, estado);
-  if (!hit || hit.aproximado || esCentroCiudad(hit)) return null;
+  const cpEnTexto = calle.match(/\b\d{5}\b/)?.[0] || "";
+  const cp = cpEnTexto || opts.codigo_postal;
+  return [cp, opts.colonia, calle, opts.ciudad, opts.estado, "México"].filter(Boolean).join(", ");
+}
+
+async function ubicarDireccion(opts: {
+  address: string;
+  ciudad?: string;
+  colonia?: string;
+  codigo_postal?: string;
+  estado?: string;
+  fkid_ciudad?: number;
+  bodega?: Coordinates | null;
+}) {
+  const hit = await geocodeAddress(
+    consultaCompleta(opts),
+    opts.ciudad,
+    opts.colonia,
+    opts.codigo_postal,
+    opts.estado,
+    opts.fkid_ciudad,
+  );
+  if (!hit || hit.aproximado || esCentroCiudad(hit, opts.bodega)) return null;
   return hit;
 }
 
@@ -346,11 +377,13 @@ interface Order {
   horario?: string | null;
   geocode_precision?: string | null;
   coordenadas_verificadas?: boolean;
+  colonia?: string;
+  codigo_postal?: string;
 }
 
 function pinChueco(order: Order) {
   const prec = String(order.geocode_precision || "");
-  return (prec === "APPROXIMATE" || prec === "GEOMETRIC_CENTER") && !order.coordenadas_verificadas;
+  return prec === "APPROXIMATE" && !order.coordenadas_verificadas;
 }
 
 const CORTE_TARDE_MIN = 12 * 60;
@@ -374,6 +407,7 @@ interface AIRouteOptimizerProps {
     nombre: string;
     departamento: string;
     direccion_operaciones: string;
+    codigo_postal_operaciones?: string | null;
     entregas_por_horario?: boolean;
     prioridad_ruta?: string;
   };
@@ -426,11 +460,12 @@ const AIRouteOptimizer: React.FC<AIRouteOptimizerProps> = ({
     try {
       // Paso 0: Geocodificar la dirección de la bodega (punto de inicio)
       const estado = estadoParaGeo(cityInfo.nombre, cityInfo.departamento);
-      const { streetAddress } = parseAddressParts(cityInfo.direccion_operaciones);
       const warehouseCoords = puntoNumero(await ubicarDireccion({
-        address: streetAddress || cityInfo.direccion_operaciones,
+        address: cityInfo.direccion_operaciones,
         ciudad: cityInfo.nombre,
+        codigo_postal: cityInfo.codigo_postal_operaciones || undefined,
         estado,
+        fkid_ciudad: cityInfo.id,
       }));
 
       if (!warehouseCoords) {
@@ -448,18 +483,21 @@ const AIRouteOptimizer: React.FC<AIRouteOptimizerProps> = ({
           continue;
         }
         let coords = puntoNumero(order.coordinates);
-        if (!coords || esCentroCiudad(coords)) {
-          const { streetAddress, colonia, codigo_postal } = parseAddressParts(order.address);
+        if (coords && haversineDistance(coords, warehouseCoords) > 25) coords = null;
+        if (!coords || esCentroCiudad(coords, warehouseCoords)) {
+          const partes = parseAddressParts(order.address);
           const geocoded = await ubicarDireccion({
-            address: streetAddress || order.address,
+            address: order.address,
             ciudad: order.ciudad || cityInfo.nombre,
-            colonia,
-            codigo_postal,
+            colonia: order.colonia || partes.colonia,
+            codigo_postal: order.codigo_postal || partes.codigo_postal,
             estado: estadoParaGeo(order.ciudad || cityInfo.nombre, order.estado),
+            fkid_ciudad: cityInfo.id,
+            bodega: warehouseCoords,
           });
           coords = puntoNumero(geocoded);
         }
-        if (!coords || esCentroCiudad(coords)) {
+        if (!coords || esCentroCiudad(coords, warehouseCoords) || haversineDistance(coords, warehouseCoords) > 25) {
           sinUbicar.push(order.orderNumber || String(order.id));
           noUbicados.push(order);
           continue;

@@ -158,6 +158,7 @@ export interface AvailableOrder {
   id: number;
   numero_pedido?: string;
   direccion_entrega?: string;
+  direccion_partes?: { calle?: string; colonia?: string; numero?: string; referencias?: string } | null;
   lat?: number | null;
   lng?: number | null;
   place_id?: string | null;

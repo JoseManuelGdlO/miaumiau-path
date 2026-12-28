@@ -55,7 +55,7 @@ export function CamposDireccion({ partes, onChange, ciudad, estado, onCodigoPost
     <div className="grid grid-cols-1 gap-4">
       <div className="grid grid-cols-[1fr_5.5rem] gap-3">
         <div className="space-y-2">
-          <Label htmlFor="direccion_calle">Calle</Label>
+          <Label htmlFor="direccion_calle">Calle *</Label>
           <CampoSugerido
             id="direccion_calle"
             value={partes.calle}
@@ -68,7 +68,7 @@ export function CamposDireccion({ partes, onChange, ciudad, estado, onCodigoPost
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="direccion_numero">Número</Label>
+          <Label htmlFor="direccion_numero">Número *</Label>
           <Input
             id="direccion_numero"
             value={partes.numero}
@@ -83,7 +83,7 @@ export function CamposDireccion({ partes, onChange, ciudad, estado, onCodigoPost
         </div>
       </div>
       <div className="space-y-2">
-        <Label htmlFor="direccion_colonia">Colonia o fraccionamiento</Label>
+        <Label htmlFor="direccion_colonia">Colonia o fraccionamiento *</Label>
         <CampoSugerido
           id="direccion_colonia"
           value={partes.colonia}

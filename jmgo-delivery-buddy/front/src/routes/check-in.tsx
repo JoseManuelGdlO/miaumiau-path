@@ -152,6 +152,7 @@ function CheckIn() {
   const fotoInicioRef = useRef(false);
   const [leaving, setLeaving] = useState(false);
   const [pedidos, setPedidos] = useState<PedidoResumen[]>([]);
+  const [ciudadRuta, setCiudadRuta] = useState<string | null>(null);
   const [polylineEncoded, setPolylineEncoded] = useState<string | null>(null);
   const [tiempoEstimado, setTiempoEstimado] = useState<number | null>(null);
   const [distanciaEstimada, setDistanciaEstimada] = useState<number | null>(null);
@@ -302,6 +303,10 @@ function CheckIn() {
   useEffect(() => {
     mountedRef.current = true;
     void syncCheckIn();
+    void apiFetch("/api/app-repartidor/me").then((me) => {
+      const ciudad = me && typeof me === "object" ? (me as { ciudad?: { nombre?: string } }).ciudad : null;
+      if (mountedRef.current) setCiudadRuta(String(ciudad?.nombre || "").trim() || null);
+    }).catch(() => {});
     return () => {
       mountedRef.current = false;
       stopPollRef.current?.();
@@ -552,6 +557,7 @@ function CheckIn() {
             polylineEncoded={polylineEncoded}
             tiempoEstimado={tiempoEstimado}
             distanciaEstimada={distanciaEstimada}
+            ciudad={ciudadRuta}
           />
 
           <p className="mb-2 text-[10px] font-black uppercase text-muted-foreground">
