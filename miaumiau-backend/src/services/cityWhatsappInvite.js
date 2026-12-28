@@ -71,7 +71,9 @@ function clearMetaFields() {
     display_phone: null,
     access_token_encrypted: null,
     coexistence_enabled: false,
-    coexistence_sync_error: null
+    coexistence_sync_error: null,
+    catalog_id: null,
+    catalog_sync_error: null
   };
 }
 

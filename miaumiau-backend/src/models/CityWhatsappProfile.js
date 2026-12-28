@@ -12,7 +12,9 @@ module.exports = (sequelize, DataTypes) => {
     display_phone: { type: DataTypes.STRING(32), allowNull: true },
     access_token_encrypted: { type: DataTypes.TEXT, allowNull: true },
     coexistence_enabled: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
-    coexistence_sync_error: { type: DataTypes.TEXT, allowNull: true }
+    coexistence_sync_error: { type: DataTypes.TEXT, allowNull: true },
+    catalog_id: { type: DataTypes.STRING(64), allowNull: true },
+    catalog_sync_error: { type: DataTypes.TEXT, allowNull: true }
   }, {
     tableName: 'city_whatsapp_profiles',
     timestamps: true,

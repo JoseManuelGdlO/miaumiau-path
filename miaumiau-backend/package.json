@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node src/app.js",
     "dev": "nodemon src/app.js --watch",
+    "dev:qa": "node -e \"require('fs').accessSync('.env.qa')\" && DOTENV_CONFIG_PATH=.env.qa nodemon --exec \"node -r dotenv/config\" src/app.js",
     "test": "jest",
     "migrate": "npx sequelize-cli db:migrate",
     "migrate:undo": "npx sequelize-cli db:migrate:undo",
