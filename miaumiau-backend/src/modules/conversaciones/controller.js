@@ -1,4 +1,5 @@
 const { Conversacion, Cliente, ConversacionChat, ConversacionLog, Pedido, ProductoPedido, Inventario, WhatsAppPhoneNumber, ConversacionFlag, ConversacionFlagAsignacion } = require('../../models');
+const { resolveCanalByPhoneNumberId } = require('../../services/canalWhatsapp');
 const { Op } = require('sequelize');
 const { Sequelize } = require('sequelize');
 
@@ -522,8 +523,10 @@ class ConversacionController {
         from,
         status = 'activa',
         id_cliente,
-        tipo_usuario = 'cliente'
+        tipo_usuario = 'cliente',
+        whatsapp_phone_number_id: whatsappPhoneNumberIdRaw,
       } = req.body;
+      const requestedPhoneNumberId = String(whatsappPhoneNumberIdRaw || '').trim() || null;
 
       // Normalizar id_cliente: si viene 0 o '0', tratar como null
       let clienteIdNormalizado = (id_cliente === 0 || id_cliente === '0') ? null : id_cliente;
@@ -590,7 +593,7 @@ class ConversacionController {
       // Si no existe, crear una nueva
       if (!conversacion) {
         const telefonoOrigen = extractPhone(cliente?.telefono || from);
-        const whatsapp_phone_number_id = await resolvePhoneNumberId(telefonoOrigen);
+        const whatsapp_phone_number_id = requestedPhoneNumberId || await resolvePhoneNumberId(telefonoOrigen);
         conversacion = await Conversacion.create({
           from,
           status,
@@ -654,8 +657,11 @@ class ConversacionController {
           }
         }
         
-        // Actualizar whatsapp_phone_number_id si no existe
-        if (!conversacion.whatsapp_phone_number_id) {
+        // La línea que recibió el mensaje manda sobre el valor guardado.
+        if (requestedPhoneNumberId && conversacion.whatsapp_phone_number_id !== requestedPhoneNumberId) {
+          await conversacion.update({ whatsapp_phone_number_id: requestedPhoneNumberId });
+          conversacion.whatsapp_phone_number_id = requestedPhoneNumberId;
+        } else if (!conversacion.whatsapp_phone_number_id) {
           const telefonoOrigen = extractPhone(cliente?.telefono || conversacion?.from);
           const whatsapp_phone_number_id = await resolvePhoneNumberId(telefonoOrigen);
           if (whatsapp_phone_number_id) {
@@ -677,7 +683,9 @@ class ConversacionController {
       );
       // Reflejar el cambio en el objeto que se envía en la respuesta
       conversacion.set('updatedAt', now);
-        
+
+      const canal = await resolveCanalByPhoneNumberId(conversacion.whatsapp_phone_number_id);
+
       res.status(fueCreada ? 201 : 200).json({
         success: true,
         message: fueCreada 
@@ -685,7 +693,8 @@ class ConversacionController {
           : 'Conversación encontrada',
         data: { 
           conversacion: conversacion,
-          fueCreada: fueCreada
+          fueCreada: fueCreada,
+          canal,
         }
       });
     } catch (error) {
