@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
-import { cpDeDireccion } from "@/services/mapsService";
+import { cpDeDireccion, mapsService } from "@/services/mapsService";
 import { partesDePlace } from "@/lib/direccionPedido";
 import { loadMaps, mapsApi, mapsAuthOk, mapsKey, onMapsAuthFailure } from "@/lib/googleMaps";
 import type { GeocodePrecision } from "@/services/ordersService";
@@ -13,9 +13,16 @@ export type PinPedido = {
   coordenadas_verificadas?: boolean;
 };
 
-const BODEGA_DGO = { lat: 24.0277, lng: -104.6532 };
 const APROX = new Set(["APPROXIMATE", "GEOMETRIC_CENTER"]);
 const PRECISO_PIN = new Set(["ROOFTOP", "RANGE_INTERPOLATED"]);
+
+type CiudadPin = {
+  id?: number;
+  nombre?: string;
+  departamento?: string;
+  direccion_operaciones?: string | null;
+  codigo_postal_operaciones?: string | null;
+};
 
 type Props = {
   direccion: string;
@@ -27,6 +34,7 @@ type Props = {
   onAvisoCp?: () => void;
   onPartes?: (partes: { calle: string; numero: string; colonia: string }) => void;
   onAuto?: () => void;
+  ciudad?: CiudadPin | null;
 };
 
 function aplicarCp(texto: string, actual: string, onCodigoPostal: (value: string) => void) {
@@ -44,12 +52,14 @@ export function AddressPinField({
   onAvisoCp,
   onPartes,
   onAuto,
+  ciudad,
 }: Props) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const mapRef = useRef<HTMLDivElement | null>(null);
   const markerRef = useRef<{ setPosition?: (p: { lat: number; lng: number }) => void } | null>(null);
   const fromPlaceRef = useRef(false);
   const [mapsOk, setMapsOk] = useState(false);
+  const [bodega, setBodega] = useState<{ lat: number; lng: number } | null>(null);
   const key = mapsKey();
 
   useEffect(() => {
@@ -85,6 +95,33 @@ export function AddressPinField({
   }, [key]);
 
   useEffect(() => {
+    const direccionBodega = String(ciudad?.direccion_operaciones || "").trim();
+    if (!direccionBodega) {
+      setBodega(null);
+      return;
+    }
+    let cancelled = false;
+    mapsService.geocodeAddress(
+      direccionBodega,
+      ciudad?.nombre,
+      undefined,
+      ciudad?.codigo_postal_operaciones || undefined,
+      undefined,
+      ciudad?.id,
+    ).then((res) => {
+      if (cancelled) return;
+      const lat = Number(res.data?.lat);
+      const lng = Number(res.data?.lng);
+      setBodega(Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null);
+    }).catch(() => {
+      if (!cancelled) setBodega(null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [ciudad?.id, ciudad?.nombre, ciudad?.direccion_operaciones, ciudad?.codigo_postal_operaciones]);
+
+  useEffect(() => {
     if (!mapsOk || !mapsAuthOk() || !inputRef.current) return;
     const maps = mapsApi() as {
       places?: {
@@ -101,15 +138,17 @@ export function AddressPinField({
       LatLngBounds: new (sw: { lat: number; lng: number }, ne: { lat: number; lng: number }) => unknown;
     } | null;
     if (!maps?.places?.Autocomplete) return;
-    const bounds = new maps.LatLngBounds(
-      { lat: BODEGA_DGO.lat - 0.25, lng: BODEGA_DGO.lng - 0.25 },
-      { lat: BODEGA_DGO.lat + 0.25, lng: BODEGA_DGO.lng + 0.25 },
-    );
-    const ac = new maps.places.Autocomplete(inputRef.current as HTMLInputElement, {
+    const opts: Record<string, unknown> = {
       componentRestrictions: { country: "mx" },
-      bounds,
       fields: ["place_id", "formatted_address", "geometry", "address_components"],
-    });
+    };
+    if (bodega) {
+      opts.bounds = new maps.LatLngBounds(
+        { lat: bodega.lat - 0.25, lng: bodega.lng - 0.25 },
+        { lat: bodega.lat + 0.25, lng: bodega.lng + 0.25 },
+      );
+    }
+    const ac = new maps.places.Autocomplete(inputRef.current as HTMLInputElement, opts);
     ac.addListener("place_changed", () => {
       const place = ac.getPlace();
       const loc = place.geometry?.location;
@@ -131,7 +170,7 @@ export function AddressPinField({
         coordenadas_verificadas: true,
       });
     });
-  }, [mapsOk]);
+  }, [mapsOk, bodega?.lat, bodega?.lng]);
 
   useEffect(() => {
     if (!mapsOk || !mapsAuthOk() || !mapRef.current || !pin) return;

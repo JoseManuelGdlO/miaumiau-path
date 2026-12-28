@@ -9,6 +9,7 @@ import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import { toast } from "sonner";
 import { apiFetch } from "@/lib/api";
 import { callCenterPhoneFromMe } from "@/lib/pedido";
+import { VERSION_APP } from "@/lib/version";
 import { cn } from "@/lib/utils";
 import logo from "@/assets/miau-miau-logo.png";
 import logoWhite from "@/assets/miau-logo-white.png";
@@ -142,6 +143,7 @@ function Campana() {
         <Bell size={21} />
         {avisos.length > 0 ? <span className="absolute -right-2 -top-2 text-xs font-bold">{avisos.length}</span> : null}
       </button>
+      <p className="absolute right-5 top-[3.15rem] text-[10px] font-semibold tabular-nums text-muted-foreground">v{VERSION_APP}</p>
       <Drawer open={open} onOpenChange={(v) => { setOpen(v); cubre(v); }} shouldScaleBackground={false}>
         <DrawerContent className="max-h-[78dvh] overflow-hidden rounded-t-[32px] border-0 bg-card pb-8 text-left text-foreground">
           <div className="flex items-start justify-between gap-3 px-5 pt-2">
@@ -196,7 +198,7 @@ function Campana() {
 
 export function TopHeader({ title, back, greeting, nombre }: { title?: string; back?: string; greeting?: boolean; nombre?: string }) {
   return (
-    <header className={cn("sticky top-0 z-20 px-5", greeting ? "border-b-2 border-primary bg-card pb-5 pt-7 text-foreground" : "flex h-16 items-center justify-center bg-primary text-primary-foreground")}>
+    <header className={cn("sticky top-0 z-20 px-5", greeting ? "border-b-2 border-primary bg-card pb-6 pt-7 text-foreground" : "flex h-16 items-center justify-center bg-primary text-primary-foreground")}>
       {back && <Link to={back} className={cn("absolute left-4 z-10 grid size-8 place-items-center", greeting ? "top-7" : "top-1/2 -translate-y-1/2")} aria-label="Volver"><ChevronLeft size={22} /></Link>}
       {greeting ? <><div className="flex min-w-0 items-center gap-1 truncate text-xl font-extrabold text-foreground">Hola{nombre ? `, ${nombre}` : ""} <Hand className="shrink-0 text-primary" size={17}/></div><p className="mt-0.5 text-xs font-medium text-primary">Que tengas un gran día</p><Campana /></> : <h1 className={cn("text-[17px] font-extrabold", back && "max-w-[70%] truncate text-center")}>{title}</h1>}
     </header>

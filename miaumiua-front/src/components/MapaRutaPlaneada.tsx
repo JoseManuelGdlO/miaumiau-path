@@ -37,12 +37,22 @@ function minutosPorDistancia(puntos: Punto[]) {
   return Math.round((km / 30) * 60);
 }
 
-function puntoDe(parada: Parada): Punto | null {
+function puntoDe(parada: Parada, bodega?: Punto | null): Punto | null {
   const lat = Number(parada.lat);
   const lng = Number(parada.lng);
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) return null;
-  if (Math.abs(lat - 24.0277) < 0.0003 && Math.abs(lng + 104.6532) < 0.0003) return null;
+  if (bodega && Math.abs(lat - bodega.lat) < 0.0003 && Math.abs(lng - bodega.lng) < 0.0003) return null;
   return { lat, lng };
+}
+
+function enMexico(punto: Punto) {
+  return punto.lat >= 14.5 && punto.lat <= 32.8 && punto.lng >= -118.5 && punto.lng <= -86.5;
+}
+
+function pinCerca(punto: Punto, bodega: Punto | null) {
+  if (!enMexico(punto)) return false;
+  if (!bodega) return true;
+  return kmEntre(punto, bodega) <= 25;
 }
 
 function geocodeDireccion(
@@ -117,52 +127,18 @@ export function MapaRutaPlaneada({
       setBuscando(false);
       return;
     }
-    let vivo = true;
     setBuscando(true);
-    const ya = paradas
-      .map((parada, index) => ({ parada, punto: puntoDe(parada), orden: Number(parada.orden_entrega) || index + 1 }))
-      .filter((row): row is Stop => Boolean(row.punto));
-    if (ya.length === paradas.length) {
-      setStops(ya.sort((a, b) => a.orden - b.orden));
-      setBuscando(false);
-      return;
-    }
-    if (!key || apagada) {
-      setStops(ya);
-      setBuscando(false);
-      return;
-    }
-    void loadMaps(key).then(async () => {
-      const maps = mapsApi();
-      if (!vivo || !maps) {
-        if (vivo) {
-          setStops(ya);
-          setBuscando(false);
-          if (!maps) setFailed(true);
-        }
-        return;
-      }
-      const rows: Stop[] = [];
-      for (let index = 0; index < paradas.length; index += 1) {
-        const parada = paradas[index];
-        const orden = Number(parada.orden_entrega) || index + 1;
-        let punto = puntoDe(parada);
-        if (!punto && parada.direccion) punto = await geocodeDireccion(maps, parada.direccion, ciudad);
-        if (punto) rows.push({ parada, punto, orden });
-      }
-      if (!vivo) return;
-      setStops(rows.sort((a, b) => a.orden - b.orden));
-      setBuscando(false);
-    }).catch(() => {
-      if (!vivo) return;
-      setStops(ya);
-      setBuscando(false);
-      setFailed(true);
+    const guardados = paradas.map((parada, index) => {
+      const punto = puntoDe(parada, bodega);
+      return {
+        parada,
+        punto: punto && pinCerca(punto, bodega) ? punto : null,
+        orden: Number(parada.orden_entrega) || index + 1,
+      };
     });
-    return () => {
-      vivo = false;
-    };
-  }, [key, apagada, clave, ciudad]);
+    setStops(guardados.filter((row): row is Stop => Boolean(row.punto)).sort((a, b) => a.orden - b.orden));
+    setBuscando(false);
+  }, [clave, bodega]);
 
   useEffect(() => {
     if (!bodegaDireccion || !key || apagada) {

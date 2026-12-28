@@ -79,8 +79,8 @@ function puntoDe(parada: { lat?: number | null; lng?: number | null }): Punto | 
   return { lat, lng };
 }
 
-async function geocodeDireccion(key: string, query: string): Promise<Punto | null> {
-  const address = `${query}, Durango, México`;
+async function geocodeDireccion(key: string, query: string, ciudad?: string | null): Promise<Punto | null> {
+  const address = `${query}${ciudad ? `, ${ciudad}` : ""}, México`;
   if (geoMemo.has(address)) return geoMemo.get(address) || null;
   const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(address)}&key=${encodeURIComponent(key)}&region=mx`;
   const response = await fetch(url);
@@ -123,11 +123,13 @@ export function RutaPreview({
   polylineEncoded = null,
   tiempoEstimado = null,
   distanciaEstimada = null,
+  ciudad = null,
 }: {
   paradas?: Parada[];
   polylineEncoded?: string | null;
   tiempoEstimado?: number | null;
   distanciaEstimada?: number | null;
+  ciudad?: string | null;
 }) {
   const key = mapsKey();
   const node = useRef<HTMLDivElement>(null);
@@ -168,7 +170,7 @@ export function RutaPreview({
         const parada = paradas[index];
         const orden = Number(parada.orden_entrega) || index + 1;
         let punto = puntoDe(parada);
-        if (!punto && parada.direccion) punto = await geocodeDireccion(key, parada.direccion);
+        if (!punto && parada.direccion) punto = await geocodeDireccion(key, parada.direccion, ciudad);
         if (punto) rows.push({ parada, punto, orden });
       }
       if (!vivo) return;
@@ -182,7 +184,7 @@ export function RutaPreview({
     return () => {
       vivo = false;
     };
-  }, [key, clave]);
+  }, [key, clave, ciudad]);
 
   useEffect(() => {
     if (!key || stops.length === 0) return;

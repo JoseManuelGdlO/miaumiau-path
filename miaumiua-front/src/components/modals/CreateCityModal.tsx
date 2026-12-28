@@ -36,6 +36,7 @@ const EMPTY_CITY = {
   nombre: "",
   departamento: "",
   direccion_operaciones: "",
+  codigo_postal_operaciones: "",
   manager: "",
   telefono: "",
   email_contacto: "",
@@ -111,6 +112,9 @@ const CreateCityModal = ({ open, onOpenChange, onCityCreated }: CreateCityModalP
   const mensajePaso1 = () => {
     if (!formData.nombre || !formData.departamento || !formData.manager || !formData.telefono || !formData.email_contacto) {
       return "Por favor completa todos los campos obligatorios";
+    }
+    if (!/^\d{5}$/.test(formData.codigo_postal_operaciones)) {
+      return "El código postal de operaciones debe tener 5 dígitos";
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email_contacto)) {
       return "El email no tiene un formato válido";
@@ -440,6 +444,18 @@ const CreateCityModal = ({ open, onOpenChange, onCityCreated }: CreateCityModalP
                   value={formData.direccion_operaciones}
                   onChange={(e) => handleInputChange("direccion_operaciones", e.target.value)}
                   placeholder="Dirección completa de las operaciones"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="codigo_postal_operaciones">Código postal de operaciones *</Label>
+                <Input
+                  id="codigo_postal_operaciones"
+                  inputMode="numeric"
+                  maxLength={5}
+                  value={formData.codigo_postal_operaciones}
+                  onChange={(e) => handleInputChange("codigo_postal_operaciones", e.target.value.replace(/\D/g, "").slice(0, 5))}
+                  placeholder="34000"
+                  required
                 />
               </div>
               <div className="space-y-2">

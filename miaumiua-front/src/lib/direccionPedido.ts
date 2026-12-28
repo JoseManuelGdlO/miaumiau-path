@@ -20,9 +20,20 @@ export function hayPartes(partes: DireccionPartes) {
   return Boolean(partes.calle || partes.colonia || partes.numero || partes.referencias);
 }
 
-export function busquedaDe(escrita: string, partes: DireccionPartes, codigoPostal: string, ciudad?: string) {
+export function faltaDireccion(partes: DireccionPartes, codigoPostal: string) {
+  if (!partes.calle.trim()) return "Escribe la calle.";
+  if (!partes.numero.trim()) return "Escribe el número.";
+  if (!partes.colonia.trim()) return "Escribe la colonia o el fraccionamiento.";
+  if (String(codigoPostal || "").replace(/\D/g, "").length !== 5) {
+    return "Agrega el código postal de 5 dígitos para ubicar la casa.";
+  }
+  return "";
+}
+
+export function busquedaDe(escrita: string, partes: DireccionPartes, codigoPostal: string, ciudad?: string, estado?: string) {
   const calleNum = [partes.calle, partes.numero].filter(Boolean).join(" ");
-  return [calleNum || escrita.trim(), partes.colonia, codigoPostal, ciudad].filter(Boolean).join(", ");
+  const cp = String(codigoPostal || "").match(/\d{5}/)?.[0] || "";
+  return [cp, partes.colonia, calleNum || escrita.trim(), ciudad, estado, "México"].filter(Boolean).join(", ");
 }
 
 export function partesDePlace(components?: Array<{ types: string[]; long_name: string }>) {

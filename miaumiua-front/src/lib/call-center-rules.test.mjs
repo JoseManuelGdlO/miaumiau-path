@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
   displayPhone,
@@ -9,6 +10,7 @@ import {
   repartidoresPath,
   shouldRefreshAfter,
   keepSelection,
+  textoOmitirParadas,
 } from './call-center-rules.mjs';
 
 test('el teléfono prefiere la referencia', () => {
@@ -43,4 +45,20 @@ test('solo un 409 refresca y la selección no se pierde', () => {
   assert.equal(shouldRefreshAfter(422), false);
   assert.equal(keepSelection(9), 9);
   assert.equal(keepSelection(null), null);
+});
+
+test('el texto de omitir paradas dice qué puede hacer el repartidor', () => {
+  assert.equal(textoOmitirParadas(true), 'Puede abrir, entregar u omitir cualquier parada. El orden no cambia.');
+  assert.equal(textoOmitirParadas(false), 'Solo abre la parada en curso.');
+});
+
+test('Call Center muestra el texto del interruptor de omitir paradas', () => {
+  const src = readFileSync(new URL('../pages/CallCenter.tsx', import.meta.url), 'utf8');
+  const inicio = src.indexOf('Omitir paradas');
+  const fin = src.indexOf('Permitir omitir paradas');
+  assert.ok(inicio >= 0 && fin > inicio);
+  const bloque = src.slice(inicio, fin);
+  assert.match(bloque, /textoOmitirParadas\(omitir\)/);
+  assert.match(bloque, /Prendido/);
+  assert.match(bloque, /Apagado/);
 });
