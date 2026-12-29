@@ -1,9 +1,11 @@
 const { memoryRepo, issueCityProfile, completeEmbeddedSignup } = require('../../services/cityWhatsappService');
+const { encryptCredentialsPayload } = require('../../utils/credentialsCrypto');
 const { createWhatsappHandlers, presentCity, removeProfileOnDelete } = require('./whatsappController');
 
 beforeEach(() => {
   process.env.CREDENTIALS_ENCRYPTION_KEY = 'llave-de-prueba';
   process.env.PUBLIC_BASE_URL = 'https://api.ejemplo.mx';
+  process.env.WHATSAPP_API_TOKEN = 'tok-admin';
 });
 
 function fakeRes() {
@@ -75,4 +77,29 @@ test('regenerar conectada es 409, desconectar sin número es 404 y la baja igual
   const missing = fakeRes();
   await handlers.disconnect({ params: { id: '8' } }, missing, () => {});
   expect(missing.statusCode).toBe(404);
+});
+
+test('el endpoint de sincronización devuelve el resultado de cada ciudad', async () => {
+  process.env.BASE_URL = 'https://api.ejemplo.mx';
+  const repo = memoryRepo([{
+    id: 6,
+    city_id: 6,
+    phone_number_id: 'phone-6',
+    waba_id: 'waba-6',
+    business_id: 'biz-6',
+    access_token_encrypted: encryptCredentialsPayload({ accessToken: 'tok-6' }),
+    catalog_id: null,
+    catalog_sync_error: null
+  }]);
+  const handlers = createWhatsappHandlers({
+    repo,
+    graph: graph(),
+    findCity: async () => ({ id: 6, nombre: 'Mazatlan', slug: 'MAZATLAN' })
+  });
+  const res = fakeRes();
+  await handlers.syncCatalogs({}, res, () => {});
+  expect(res.statusCode).toBe(200);
+  expect(res.body.data.results).toEqual([
+    { cityId: 6, cityName: 'Mazatlan', status: 'connected', catalogId: 'cat-test', error: null }
+  ]);
 });

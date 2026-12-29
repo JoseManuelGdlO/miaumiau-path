@@ -233,6 +233,12 @@ router.get('/:cityId/numero-soporte-cliente',
   cityController.getNumeroSoporteCliente
 );
 
+router.post('/whatsapp/catalogs/sync',
+  authenticateToken,
+  requireSuperAdminOrPermission('editar_ciudades'),
+  whatsappController.syncCatalogs
+);
+
 router.get('/:id/whatsapp',
   authenticateToken,
   requireSuperAdminOrPermission('editar_ciudades'),

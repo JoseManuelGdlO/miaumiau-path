@@ -10,6 +10,12 @@ const {
   inviteStatus
 } = require('./cityWhatsappInvite');
 
+const MISSING_CATALOG_TOKEN_MESSAGE = 'Falta WHATSAPP_API_TOKEN para crear el catálogo.';
+
+function catalogAccessToken() {
+  return String(process.env.WHATSAPP_API_TOKEN || '').trim();
+}
+
 function memoryRepo(seed = []) {
   let rows = seed.map((row) => ({ ...row }));
   let nextId = rows.reduce((max, row) => Math.max(max, row.id || 0), 0) + 1;
@@ -18,6 +24,7 @@ function memoryRepo(seed = []) {
     async findByInviteHash(hash) { return find((row) => row.invite_token_hash === hash); },
     async findByPhoneNumberId(phoneNumberId) { return find((row) => row.phone_number_id === phoneNumberId); },
     async findByCityId(cityId) { return find((row) => row.city_id === cityId); },
+    async findAll() { return rows.map((row) => row); },
     async create(row) {
       const created = { id: nextId++, coexistence_enabled: false, coexistence_sync_error: null, phone_number_id: null, ...row };
       rows.push(created);
@@ -170,20 +177,25 @@ async function completeEmbeddedSignup({
 
   let catalogId = null;
   let catalogSyncError = null;
-  try {
-    const city = await findCity(updated.city_id);
-    const catalog = await ensureCityCatalog({
-      graph,
-      token: accessToken,
-      businessId: businessId || updated.business_id,
-      wabaId: resolvedWabaId,
-      city
-    });
-    catalogId = catalog.catalogId;
-    catalogSyncError = catalog.error;
-  } catch (error) {
-    catalogSyncError = error.message;
-    console.warn('embedded signup: no se pudo conectar el catálogo de la ciudad', error.message);
+  const catalogToken = catalogAccessToken();
+  if (!catalogToken) {
+    catalogSyncError = MISSING_CATALOG_TOKEN_MESSAGE;
+  } else {
+    try {
+      const city = await findCity(updated.city_id);
+      const catalog = await ensureCityCatalog({
+        graph,
+        token: catalogToken,
+        businessId: businessId || updated.business_id,
+        wabaId: resolvedWabaId,
+        city
+      });
+      catalogId = catalog.catalogId;
+      catalogSyncError = catalog.error;
+    } catch (error) {
+      catalogSyncError = error.message;
+      console.warn('embedded signup: no se pudo conectar el catálogo de la ciudad', error.message);
+    }
   }
 
   updated = await repo.update(updated.id, {
@@ -200,6 +212,69 @@ async function completeEmbeddedSignup({
     catalogId,
     catalogSyncError
   };
+}
+
+async function syncConnectedCityCatalogs({
+  repo,
+  graph,
+  findCity = defaultFindCity
+} = {}) {
+  const profiles = await repo.findAll();
+  const results = [];
+  for (const profile of profiles) {
+    const cityId = profile.city_id;
+    let cityName = null;
+    try {
+      const city = await findCity(cityId);
+      cityName = city?.nombre || null;
+      if (!profile.phone_number_id) {
+        results.push({ cityId, cityName, status: 'skipped', catalogId: null, error: null });
+        continue;
+      }
+
+      let catalogId = null;
+      let catalogSyncError = null;
+      const catalogToken = catalogAccessToken();
+      if (!catalogToken) {
+        catalogSyncError = MISSING_CATALOG_TOKEN_MESSAGE;
+      } else {
+        try {
+          const catalog = await ensureCityCatalog({
+            graph,
+            token: catalogToken,
+            businessId: profile.business_id,
+            wabaId: profile.waba_id,
+            city
+          });
+          catalogId = catalog.catalogId;
+          catalogSyncError = catalog.error;
+        } catch (error) {
+          catalogSyncError = error.message;
+        }
+      }
+
+      await repo.update(profile.id, {
+        catalog_id: catalogId,
+        catalog_sync_error: catalogSyncError
+      });
+      results.push({
+        cityId,
+        cityName,
+        status: catalogSyncError ? 'error' : 'connected',
+        catalogId,
+        error: catalogSyncError
+      });
+    } catch (error) {
+      results.push({
+        cityId,
+        cityName,
+        status: 'error',
+        catalogId: null,
+        error: error.message
+      });
+    }
+  }
+  return results;
 }
 
 function resolveWhatsAppAccessToken({ phoneNumberId, profile, globalToken } = {}) {
@@ -250,6 +325,7 @@ module.exports = {
   regenerateCityInvite,
   disconnectCityWhatsapp,
   completeEmbeddedSignup,
+  syncConnectedCityCatalogs,
   resolveWhatsAppAccessToken,
   backfillProfiles
 };

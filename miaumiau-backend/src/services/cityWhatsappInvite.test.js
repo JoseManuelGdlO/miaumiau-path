@@ -26,6 +26,16 @@ test('el link nace pendiente, vence a los 14 días y se puede leer', () => {
   const profile = { ...columns, phone_number_id: null, display_phone: null, coexistence_enabled: false };
   expect(inviteStatus(profile, now)).toBe('pending');
   expect(describeWhatsapp(profile, now).connected).toBe(false);
+  expect(describeWhatsapp({
+    ...profile,
+    phone_number_id: 'phone-1',
+    catalog_id: 'cat-6',
+    catalog_sync_error: null
+  }, now)).toMatchObject({
+    connected: true,
+    catalogId: 'cat-6',
+    catalogSyncError: null
+  });
 });
 
 test('conectado gana a vencido, y vencido gana a usado', () => {

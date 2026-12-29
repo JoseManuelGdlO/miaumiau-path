@@ -27,6 +27,16 @@ export interface CityWhatsapp {
   coexistenceEnabled: boolean;
   expiresAt: string | null;
   inviteUrl?: string;
+  catalogId?: string | null;
+  catalogSyncError?: string | null;
+}
+
+export interface CatalogSyncResult {
+  cityId: number;
+  cityName: string | null;
+  status: 'connected' | 'skipped' | 'error';
+  catalogId: string | null;
+  error: string | null;
 }
 
 export interface City {
@@ -301,6 +311,12 @@ class CitiesService {
 
   async disconnectCityWhatsapp(id: number) {
     return this.makeRequest<{ success: boolean; data: { whatsapp: CityWhatsapp } }>(`${this.baseUrl}/${id}/whatsapp/disconnect`, {
+      method: 'POST',
+    });
+  }
+
+  async syncCityCatalogs() {
+    return this.makeRequest<{ success: boolean; data: { results: CatalogSyncResult[] } }>(`${this.baseUrl}/whatsapp/catalogs/sync`, {
       method: 'POST',
     });
   }

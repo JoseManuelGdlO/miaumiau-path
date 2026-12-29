@@ -15,6 +15,9 @@ function createCityWhatsappRepository(model) {
       if (!cityIds.length) return Promise.resolve([]);
       return model.findAll({ where: { city_id: { [Op.in]: cityIds } }, transaction });
     },
+    findAll(transaction) {
+      return model.findAll({ order: [['id', 'ASC']], transaction });
+    },
     create(row, transaction) {
       return model.create(row, { transaction });
     },

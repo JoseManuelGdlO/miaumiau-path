@@ -1,8 +1,10 @@
-const { memoryRepo, issueCityProfile, completeEmbeddedSignup, regenerateCityInvite, disconnectCityWhatsapp, resolveWhatsAppAccessToken, backfillProfiles } = require('./cityWhatsappService');
+const { memoryRepo, issueCityProfile, completeEmbeddedSignup, regenerateCityInvite, disconnectCityWhatsapp, resolveWhatsAppAccessToken, backfillProfiles, syncConnectedCityCatalogs } = require('./cityWhatsappService');
 const { hashInviteToken } = require('./cityWhatsappInvite');
+const { encryptCredentialsPayload } = require('../utils/credentialsCrypto');
 
 beforeEach(() => {
   process.env.CREDENTIALS_ENCRYPTION_KEY = 'llave-de-prueba';
+  process.env.WHATSAPP_API_TOKEN = 'tok-admin';
 });
 
 function graph(overrides = {}) {
@@ -60,7 +62,31 @@ test('al conectar el número guarda el catálogo de la ciudad', async () => {
   expect(result.profile.phone_number_id).toBe('phone-1');
   expect(result.profile.catalog_id).toBe('cat-6');
   expect(result.profile.catalog_sync_error).toBeNull();
-  expect(connectWabaCatalog).toHaveBeenCalledWith('waba-6', 'cat-6', 'tok-ciudad');
+  expect(connectWabaCatalog).toHaveBeenCalledWith('waba-6', 'cat-6', 'tok-admin');
+});
+
+test('si falta el token de admin, el número queda conectado y el catálogo no se crea', async () => {
+  process.env.BASE_URL = 'https://api.ejemplo.mx';
+  delete process.env.WHATSAPP_API_TOKEN;
+  const repo = memoryRepo();
+  const issued = await issueCityProfile({ repo, cityId: 6 });
+  const connectWabaCatalog = jest.fn(async () => ({ success: true }));
+  const result = await completeEmbeddedSignup({
+    repo,
+    findCity,
+    graph: graph({ connectWabaCatalog }),
+    findCity: async () => ({ id: 6, nombre: 'Mazatlan', slug: 'MAZATLAN' }),
+    token: issued.invite.token,
+    code: 'code-1',
+    wabaId: 'waba-6',
+    phoneNumberId: 'phone-1',
+    businessId: 'biz-1',
+    event: 'FINISH'
+  });
+  expect(result.profile.phone_number_id).toBe('phone-1');
+  expect(result.profile.catalog_id).toBeNull();
+  expect(result.profile.catalog_sync_error).toBe('Falta WHATSAPP_API_TOKEN para crear el catálogo.');
+  expect(connectWabaCatalog).not.toHaveBeenCalled();
 });
 
 test('si el catálogo falla, el número queda conectado y el error se guarda', async () => {
@@ -321,4 +347,128 @@ test('SequelizeUniqueConstraintError en update devuelve 409 y no cambia el perfi
     event: 'FINISH'
   })).rejects.toMatchObject({ status: 409 });
   expect((await repo.findByCityId(12)).phone_number_id).toBeNull();
+});
+
+function connectedProfile(cityId, overrides = {}) {
+  return {
+    id: cityId,
+    city_id: cityId,
+    phone_number_id: `phone-${cityId}`,
+    waba_id: `waba-${cityId}`,
+    business_id: `biz-${cityId}`,
+    access_token_encrypted: encryptCredentialsPayload({ accessToken: `tok-${cityId}` }),
+    catalog_id: null,
+    catalog_sync_error: null,
+    ...overrides
+  };
+}
+
+test('sincroniza el catálogo de una ciudad que ya tiene número conectado', async () => {
+  process.env.BASE_URL = 'https://api.ejemplo.mx';
+  const repo = memoryRepo([connectedProfile(6)]);
+  const connectWabaCatalog = jest.fn(async () => ({ success: true }));
+
+  const result = await syncConnectedCityCatalogs({
+    repo,
+    graph: graph({
+      createBusinessCatalog: async () => ({ id: 'cat-6' }),
+      connectWabaCatalog
+    }),
+    findCity: async (cityId) => ({ id: cityId, nombre: 'Mazatlan', slug: 'MAZATLAN' })
+  });
+
+  expect(result).toEqual([
+    { cityId: 6, cityName: 'Mazatlan', status: 'connected', catalogId: 'cat-6', error: null }
+  ]);
+  expect(connectWabaCatalog).toHaveBeenCalledWith('waba-6', 'cat-6', 'tok-admin');
+  expect((await repo.findByCityId(6)).catalog_id).toBe('cat-6');
+  expect((await repo.findByCityId(6)).catalog_sync_error).toBeNull();
+});
+
+test('si falta el token de admin, la sincronización guarda el error y no toca Meta', async () => {
+  process.env.BASE_URL = 'https://api.ejemplo.mx';
+  delete process.env.WHATSAPP_API_TOKEN;
+  const repo = memoryRepo([connectedProfile(6)]);
+  const listWabaCatalogs = jest.fn();
+
+  const result = await syncConnectedCityCatalogs({
+    repo,
+    graph: graph({ listWabaCatalogs }),
+    findCity: async (cityId) => ({ id: cityId, nombre: 'Mazatlan', slug: 'MAZATLAN' })
+  });
+
+  expect(result).toEqual([
+    { cityId: 6, cityName: 'Mazatlan', status: 'error', catalogId: null, error: 'Falta WHATSAPP_API_TOKEN para crear el catálogo.' }
+  ]);
+  expect(listWabaCatalogs).not.toHaveBeenCalled();
+  expect((await repo.findByCityId(6)).phone_number_id).toBe('phone-6');
+});
+
+test('omite una ciudad que todavía no tiene número conectado', async () => {
+  const repo = memoryRepo();
+  await issueCityProfile({ repo, cityId: 8 });
+  const listWabaCatalogs = jest.fn();
+
+  const result = await syncConnectedCityCatalogs({
+    repo,
+    graph: graph({ listWabaCatalogs }),
+    findCity: async (cityId) => ({ id: cityId, nombre: 'Durango', slug: 'DURANGO' })
+  });
+
+  expect(result).toEqual([
+    { cityId: 8, cityName: 'Durango', status: 'skipped', catalogId: null, error: null }
+  ]);
+  expect(listWabaCatalogs).not.toHaveBeenCalled();
+});
+
+test('si una ciudad falla, guarda el error y sigue con la siguiente', async () => {
+  process.env.BASE_URL = 'https://api.ejemplo.mx';
+  const repo = memoryRepo([
+    connectedProfile(6),
+    connectedProfile(7)
+  ]);
+
+  const result = await syncConnectedCityCatalogs({
+    repo,
+    graph: graph({
+      listWabaCatalogs: async (wabaId) => {
+        if (wabaId === 'waba-6') throw new Error('Meta no respondió');
+        return [];
+      },
+      createBusinessCatalog: async (_businessId, _token, body) => ({ id: body.name === 'MiauMiau CULIACAN' ? 'cat-7' : 'cat-x' })
+    }),
+    findCity: async (cityId) => ({
+      id: cityId,
+      nombre: cityId === 6 ? 'Mazatlan' : 'Culiacan',
+      slug: cityId === 6 ? 'MAZATLAN' : 'CULIACAN'
+    })
+  });
+
+  expect(result).toEqual([
+    { cityId: 6, cityName: 'Mazatlan', status: 'error', catalogId: null, error: 'Meta no respondió' },
+    { cityId: 7, cityName: 'Culiacan', status: 'connected', catalogId: 'cat-7', error: null }
+  ]);
+  expect((await repo.findByCityId(6)).catalog_sync_error).toBe('Meta no respondió');
+  expect((await repo.findByCityId(7)).catalog_id).toBe('cat-7');
+});
+
+test('no reemplaza un catálogo distinto ya conectado al sincronizar', async () => {
+  process.env.BASE_URL = 'https://api.ejemplo.mx';
+  const repo = memoryRepo([connectedProfile(6)]);
+  const connectWabaCatalog = jest.fn();
+
+  const result = await syncConnectedCityCatalogs({
+    repo,
+    graph: graph({
+      listBusinessCatalogs: async () => [{ id: 'cat-mzt', name: 'MiauMiau MAZATLAN' }],
+      listWabaCatalogs: async () => [{ id: 'cat-otro', name: 'Otro' }],
+      connectWabaCatalog
+    }),
+    findCity: async (cityId) => ({ id: cityId, slug: 'MAZATLAN' })
+  });
+
+  expect(result[0].status).toBe('error');
+  expect(result[0].error).toMatch(/otro catálogo/i);
+  expect(connectWabaCatalog).not.toHaveBeenCalled();
+  expect((await repo.findByCityId(6)).catalog_id).toBeNull();
 });
