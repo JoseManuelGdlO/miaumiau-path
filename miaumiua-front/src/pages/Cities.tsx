@@ -32,6 +32,8 @@ import { citiesService, City } from "@/services/citiesService";
 import CreateCityModal from "@/components/modals/CreateCityModal";
 import EditCityModal from "@/components/modals/EditCityModal";
 import ConfirmDeleteModal from "@/components/modals/ConfirmDeleteModal";
+import CatalogSyncPanel from "@/components/cities/CatalogSyncPanel";
+import { catalogStatusText } from "@/lib/catalog-sync.mjs";
 
 const Cities = () => {
   const { toast } = useToast();
@@ -164,11 +166,17 @@ const Cities = () => {
     const whatsapp = city.whatsapp;
 
     if (whatsapp?.connected) {
+      const catalogText = catalogStatusText(whatsapp);
       return (
         <div className="text-sm">
           <div className="font-medium">{whatsapp.displayPhone || "WhatsApp conectado"}</div>
           {whatsapp.coexistenceEnabled && (
             <div className="text-muted-foreground">coexistencia activa</div>
+          )}
+          {catalogText && (
+            <div className={whatsapp.catalogSyncError ? "text-destructive" : "text-muted-foreground"}>
+              {catalogText}
+            </div>
           )}
         </div>
       );
@@ -195,6 +203,8 @@ const Cities = () => {
           </Button>
         )}
       </div>
+
+      <CatalogSyncPanel canEdit={canEdit("cities")} onSynced={loadCities} />
 
       <Card>
         <CardHeader>

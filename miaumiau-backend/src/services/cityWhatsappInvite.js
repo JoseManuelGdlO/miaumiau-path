@@ -35,7 +35,9 @@ function describeWhatsapp(profile, now = Date.now()) {
     inviteStatus: status,
     displayPhone: profile?.display_phone || null,
     coexistenceEnabled: Boolean(profile?.coexistence_enabled),
-    expiresAt: profile?.invite_expires_at || null
+    expiresAt: profile?.invite_expires_at || null,
+    catalogId: profile?.catalog_id || null,
+    catalogSyncError: profile?.catalog_sync_error || null
   };
 }
 

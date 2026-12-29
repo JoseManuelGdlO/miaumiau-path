@@ -3,6 +3,7 @@ import { Copy, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { citiesService, type CityWhatsapp } from "@/services/citiesService";
+import { catalogStatusText } from "@/lib/catalog-sync.mjs";
 
 interface CityWhatsappCardProps {
   cityId: number;
@@ -124,6 +125,11 @@ const CityWhatsappCard = ({ cityId, initial, canEdit }: CityWhatsappCardProps) =
             <p>{getStatusText(whatsapp)}</p>
             {isConnected && whatsapp?.coexistenceEnabled && (
               <p className="text-muted-foreground">coexistencia activa</p>
+            )}
+            {isConnected && catalogStatusText(whatsapp) && (
+              <p className={whatsapp?.catalogSyncError ? "text-destructive" : "text-muted-foreground"}>
+                {catalogStatusText(whatsapp)}
+              </p>
             )}
           </div>
         )}

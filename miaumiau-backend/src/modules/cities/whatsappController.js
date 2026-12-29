@@ -1,7 +1,8 @@
 const { CityWhatsappProfile } = require('../../models');
 const {
   regenerateCityInvite,
-  disconnectCityWhatsapp
+  disconnectCityWhatsapp,
+  syncConnectedCityCatalogs
 } = require('../../services/cityWhatsappService');
 const {
   describeWhatsapp,
@@ -43,7 +44,7 @@ async function removeProfileOnDelete({ profile, graph, destroy }) {
   await destroy();
 }
 
-function createWhatsappHandlers({ repo, graph }) {
+function createWhatsappHandlers({ repo, graph, findCity }) {
   function handleError(error, res, next) {
     if (error.status) {
       return res.status(error.status).json({
@@ -90,6 +91,19 @@ function createWhatsappHandlers({ repo, graph }) {
           data: {
             whatsapp: whatsappWithInvite(req, issued.profile, issued.invite)
           }
+        });
+      } catch (error) {
+        return handleError(error, res, next);
+      }
+    },
+
+    async syncCatalogs(req, res, next) {
+      try {
+        const results = await syncConnectedCityCatalogs({ repo, graph, findCity });
+        return res.json({
+          success: true,
+          message: 'Catálogos de las ciudades conectadas sincronizados',
+          data: { results }
         });
       } catch (error) {
         return handleError(error, res, next);
